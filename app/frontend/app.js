@@ -9,7 +9,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ═══ 1. STATE ═══
   const USD_TO_INR = 86.5;
-  let activeCurrency = "USD";
+  let activeCurrency = "INR";
+  let catalogModelsByMake = {};
   let selectedFile = null;
   let currentData = null;
   let originalImgSrc = "";
@@ -51,6 +52,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnRemove     = document.getElementById("btn-remove-file");
   const form          = document.getElementById("vehicle-metadata-form");
   const makeSel       = document.getElementById("input-make");
+  const modelSel      = document.getElementById("input-model");
   const yearIn        = document.getElementById("input-year");
   const bodySel       = document.getElementById("input-bodystyle");
   const dtSel         = document.getElementById("input-drivetrain");
@@ -75,6 +77,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const resId         = document.getElementById("res-inspection-id");
   const resCost       = document.getElementById("res-cost-val");
   const resCi         = document.getElementById("res-ci-range");
+  const resBreakdown  = document.getElementById("res-cost-breakdown");
   const resSevPill    = document.getElementById("res-severity-pill");
   const resFoot       = document.getElementById("res-footprint");
   const resDsi        = document.getElementById("res-dsi-val");
@@ -114,6 +117,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const cfg = PRESETS[activeSampleId];
       if (cfg) {
         makeSel.value = cfg.make; yearIn.value = cfg.year;
+        populateModelsForMake(cfg.make, cfg.model || "");
         bodySel.value = cfg.body; dtSel.value = cfg.dt; opSel.value = cfg.runs;
       }
       clearFile();
@@ -185,6 +189,7 @@ document.addEventListener("DOMContentLoaded", () => {
     fd.append("file", selectedFile);
     fd.append("year", yearIn.value);
     fd.append("make", makeSel.value);
+    if (modelSel && modelSel.value) fd.append("model", modelSel.value);
     fd.append("bodyStyle", bodySel.value);
     fd.append("drivetrain", dtSel.value);
     fd.append("runsDrives", opSel.value);
@@ -267,7 +272,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const dateStr = now.toLocaleDateString("en-GB", { day:"2-digit", month:"short", year:"numeric" });
     const inspId = rpt.inspection_id || `INS-${now.getFullYear()}-${String(history.length+1).padStart(4,"0")}`;
     if (resDate) resDate.textContent = dateStr;
-    if (resVehicle) resVehicle.textContent = `${makeSel.value} · ${yearIn.value}`;
+    const vp = rpt.vehicle_profile || {};
+    const dispMake = vp.make || makeSel.value;
+    const dispModel = vp.model || (modelSel ? modelSel.value : "");
+    if (resVehicle) resVehicle.textContent = `${dispMake}${dispModel ? " " + dispModel : ""} · ${vp.year || yearIn.value}`;
     if (resId) resId.textContent = inspId;
 
     // Cost
@@ -310,11 +318,12 @@ document.addEventListener("DOMContentLoaded", () => {
           el.className = "damage-row";
           el.innerHTML = `
             <div class="damage-row-top">
-              <div><div class="damage-comp">${comp}</div><div class="damage-type">${typ}</div></div>
+              <div><div class="damage-comp">${comp}</div><div class="damage-type">${typ}${d.repair_action ? ` · <strong>${fmt(d.repair_action)}</strong>` : ""}</div></div>
               <span class="severity-pill ${sp}" style="font-size:10px;padding:2px 6px">${fmt(sev)}</span>
             </div>
             <div class="damage-row-bottom">
               <span class="damage-conf">${conf}% confidence</span>
+              <span class="damage-cost-info mono" data-dmg-idx="${i}" style="font-size:11px;font-weight:600;color:var(--accent)"></span>
             </div>`;
           dmgListEl.appendChild(el);
         });
@@ -322,43 +331,86 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // Save history
-    const ce = rpt.repair_cost_estimate || {};
-    const ptUsd = ce.estimated_cost_usd || 0;
-    const ci = ce.confidence_interval_90_usd || {};
+    const cost = getRepairCost(rpt);
+    renderPartCostBadges(rpt);
     saveHistory({
       id: inspId, date: dateStr,
-      vehicle: `${makeSel.value} (${yearIn.value})`,
+      vehicle: `${dispMake}${dispModel ? " " + dispModel : ""} (${vp.year || yearIn.value})`,
       areas: `${damages.length} area${damages.length===1?"":"s"}`,
       severity: label, pill,
-      lowUsd: Math.round(ci.lower_bound || ptUsd * .82),
-      highUsd: Math.round(ci.upper_bound || ptUsd * 1.25),
+      lowUsd: cost.nativeInr ? null : cost.low,
+      highUsd: cost.nativeInr ? null : cost.high,
+      lowInr: cost.nativeInr ? cost.low : null,
+      highInr: cost.nativeInr ? cost.high : null,
       sampleId,
     });
   }
 
   function fmt(s) { return s ? s.replace(/_/g," ").toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()) : ""; }
 
+  function renderPartCostBadges(rpt) {
+    if (!rpt || !dmgListEl) return;
+    const damages = rpt.detected_damages || rpt.damages || [];
+    const inr = activeCurrency === "INR";
+    dmgListEl.querySelectorAll(".damage-cost-info").forEach(span => {
+      const idx = Number(span.dataset.dmgIdx);
+      const d = damages[idx];
+      if (!d) return;
+      if (inr && d.estimated_total_repair_cost_inr !== undefined && d.estimated_total_repair_cost_inr !== null) {
+        const tot = Math.round(Number(d.estimated_total_repair_cost_inr));
+        const partP = Math.round(Number(d.part_cost_inr || 0));
+        const listedP = Math.round(Number(d.listed_part_price_inr || 0));
+        span.textContent = `₹${tot.toLocaleString("en-IN")}`;
+        span.title = `${d.catalog_part_name || d.component}: Catalog ₹${listedP.toLocaleString("en-IN")}, Part ₹${partP.toLocaleString("en-IN")}, Labour ₹${Math.round(Number(d.labour_cost_inr || 0)).toLocaleString("en-IN")}, Paint ₹${Math.round(Number(d.paint_material_cost_inr || 0)).toLocaleString("en-IN")}, GST ₹${Math.round(Number(d.tax_inr || 0)).toLocaleString("en-IN")}`;
+      } else if (!inr && d.estimated_total_repair_cost_inr !== undefined && d.estimated_total_repair_cost_inr !== null) {
+        const usdApprox = Math.round(Number(d.estimated_total_repair_cost_inr) / USD_TO_INR);
+        span.textContent = `~$${usdApprox.toLocaleString("en-US")}`;
+        span.title = "Approximate USD share converted from part-level INR catalog cost";
+      } else {
+        span.textContent = "";
+      }
+    });
+  }
+
   // ═══ 11. COST RENDERING ═══
+  function getRepairCost(rpt) {
+    const estimate = rpt.repair_cost_estimate || rpt.repair_cost_prediction || {};
+    const nativeInr = estimate.estimated_cost_inr != null;
+    const point = Number(nativeInr ? estimate.estimated_cost_inr : (estimate.estimated_cost_usd ?? 0));
+    const range = (nativeInr ? estimate.confidence_interval_90_inr : estimate.confidence_interval_90_usd) || {};
+    return {
+      nativeInr,
+      point,
+      low: Number(range.lower_bound ?? point * (nativeInr ? 0.85 : 0.82)),
+      high: Number(range.upper_bound ?? point * (nativeInr ? 1.20 : 1.25)),
+    };
+  }
+
   function renderCost(rpt) {
     if (!rpt) return;
     const ce = rpt.repair_cost_estimate || rpt.repair_cost_prediction || {};
-    let pt = 0, lo = 0, hi = 0;
-    if (ce.estimated_cost_usd !== undefined) {
-      pt = Number(ce.estimated_cost_usd);
-      const ci = ce.confidence_interval_90_usd || {};
-      lo = ci.lower_bound !== undefined ? Number(ci.lower_bound) : pt * .82;
-      hi = ci.upper_bound !== undefined ? Number(ci.upper_bound) : pt * 1.25;
-    } else if (ce.estimated_cost_inr !== undefined) {
-      pt = Number(ce.estimated_cost_inr) / USD_TO_INR;
-      lo = pt * .82; hi = pt * 1.25;
-    }
+    const cost = getRepairCost(rpt);
     const inr = activeCurrency === "INR";
-    const m = inr ? USD_TO_INR : 1;
-    const s = inr ? "₹" : "$";
-    const lc = inr ? "en-IN" : "en-US";
-    const L = Math.round(lo*m), H = Math.round(hi*m), P = Math.round(pt*m);
-    if (resCost) resCost.textContent = `${s}${L.toLocaleString(lc)} – ${s}${H.toLocaleString(lc)}`;
-    if (resCi) resCi.textContent = `Point: ${s}${P.toLocaleString(lc)} | 90% PI`;
+    const multiplier = inr === cost.nativeInr ? 1 : (inr ? USD_TO_INR : 1 / USD_TO_INR);
+    const symbol = inr ? "₹" : "$";
+    const locale = inr ? "en-IN" : "en-US";
+    const format = amount => symbol + Math.round(amount * multiplier).toLocaleString(locale);
+    const source = cost.nativeInr
+      ? (inr ? "Parts catalog estimate" : "Approx. USD from INR parts catalog")
+      : (inr ? "Legacy USD model converted to INR" : "Legacy USD model");
+
+    if (resCost) resCost.textContent = `${format(cost.low)} - ${format(cost.high)}`;
+    if (resCi) resCi.textContent = `Point: ${format(cost.point)} | ${source}`;
+    if (resBreakdown) {
+      const bd = ce.cost_breakdown_inr;
+      const cm = ce.catalog_match_summary;
+      if (cost.nativeInr && inr && bd) {
+        const srcText = cm ? ` (${cm.exact_model_matches} exact, ${cm.fallback_matches} fallback)` : "";
+        resBreakdown.textContent = `Parts ₹${Math.round(bd.parts_total_inr || 0).toLocaleString("en-IN")} · Labour ₹${Math.round(bd.labour_total_inr || 0).toLocaleString("en-IN")} · Paint ₹${Math.round(bd.paint_total_inr || 0).toLocaleString("en-IN")} · GST ₹${Math.round(bd.tax_gst_inr || 0).toLocaleString("en-IN")}${srcText}`;
+      } else {
+        resBreakdown.textContent = ce.primary_cost_driver ? `Driver: ${ce.primary_cost_driver}` : "";
+      }
+    }
     renderReports();
   }
 
@@ -366,7 +418,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function setCurrency(c) {
     activeCurrency = c;
     allCurrBtns.forEach(b => b.classList.toggle("active", b.dataset.currency === c));
-    if (currentData?.report) renderCost(currentData.report);
+    if (currentData?.report) { renderCost(currentData.report); renderPartCostBadges(currentData.report); }
     else renderReports();
   }
   allCurrBtns.forEach(b => b.addEventListener("click", () => setCurrency(b.dataset.currency)));
@@ -425,9 +477,12 @@ document.addEventListener("DOMContentLoaded", () => {
     tbody.innerHTML = ""; stack.innerHTML = "";
     if (history.length === 0) { empty?.classList.remove("hidden"); return; }
     empty?.classList.add("hidden");
-    const inr = activeCurrency === "INR", m = inr ? USD_TO_INR : 1, sym = inr ? "₹" : "$", lc = inr ? "en-IN" : "en-US";
+    const inr = activeCurrency === "INR", sym = inr ? "₹" : "$", lc = inr ? "en-IN" : "en-US";
     history.forEach(r => {
-      const lo = Math.round((r.lowUsd||0)*m), hi = Math.round((r.highUsd||0)*m);
+      const nativeInr = r.lowInr != null && r.highInr != null;
+      const multiplier = inr === nativeInr ? 1 : (inr ? USD_TO_INR : 1 / USD_TO_INR);
+      const lo = Math.round((nativeInr ? r.lowInr : (r.lowUsd ?? 0)) * multiplier);
+      const hi = Math.round((nativeInr ? r.highInr : (r.highUsd ?? 0)) * multiplier);
       const cost = `${sym}${lo.toLocaleString(lc)} – ${sym}${hi.toLocaleString(lc)}`;
       const tr = document.createElement("tr");
       tr.innerHTML = `<td>${r.date}</td><td><strong>${r.vehicle}</strong></td><td>${r.areas}</td><td><span class="severity-pill ${r.pill}" style="font-size:10px;padding:2px 6px">${r.severity}</span></td><td class="mono">${cost}</td><td>${r.sampleId?`<button class="btn btn-ghost btn-sm" onclick="appSwitchView('inspect')">View</button>`:'—'}</td>`;
@@ -439,7 +494,47 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function populateModelsForMake(selectedMake, preferredModel = "") {
+    if (!modelSel) return;
+    const key = Object.keys(catalogModelsByMake).find(k => k.toUpperCase() === (selectedMake || "").toUpperCase());
+    const models = key ? catalogModelsByMake[key] : [];
+    modelSel.innerHTML = '<option value="">Auto / Make Median</option>';
+    models.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m;
+      opt.textContent = m;
+      if (preferredModel && m.toLowerCase() === preferredModel.toLowerCase()) opt.selected = true;
+      modelSel.appendChild(opt);
+    });
+  }
+
+  async function loadCatalogVehicles() {
+    try {
+      const res = await fetch("/api/catalog/vehicles");
+      if (!res.ok) return;
+      const data = await res.json();
+      catalogModelsByMake = data.models_by_make || {};
+      if (makeSel && Array.isArray(data.makes)) {
+        const existing = new Set(Array.from(makeSel.options).map(o => o.value.toUpperCase()));
+        data.makes.forEach(m => {
+          if (!existing.has(m.toUpperCase())) {
+            const opt = document.createElement("option");
+            opt.value = m;
+            opt.textContent = m;
+            makeSel.appendChild(opt);
+          }
+        });
+      }
+      populateModelsForMake(makeSel?.value || "");
+    } catch (err) {
+      console.warn("Catalog vehicle list unavailable:", err);
+    }
+  }
+
+  makeSel?.addEventListener("change", () => populateModelsForMake(makeSel.value));
+
   // ═══ 16. INIT ═══
+  loadCatalogVehicles();
   renderReports();
   const hash = window.location.hash.replace("#","");
   if (hash && views[hash]) appSwitchView(hash);

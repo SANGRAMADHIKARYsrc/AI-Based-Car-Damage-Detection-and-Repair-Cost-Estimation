@@ -31,8 +31,8 @@
 
       <div class="header-right">
         <div class="currency-toggle" id="currency-toggle">
-          <button type="button" class="curr-btn active" data-currency="USD">$ USD</button>
-          <button type="button" class="curr-btn" data-currency="INR">₹ INR</button>
+          <button type="button" class="curr-btn" data-currency="USD">$ USD</button>
+          <button type="button" class="curr-btn active" data-currency="INR">₹ INR</button>
         </div>
         <button type="button" class="btn btn-accent btn-sm" id="btn-header-analyze">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -122,6 +122,19 @@
                   <label for="input-make" class="form-label">Make</label>
                   <select id="input-make" class="form-control">
                     <option value="BMW" selected>BMW</option>
+                    <option value="Maruti Suzuki">Maruti Suzuki</option>
+                    <option value="Hyundai">Hyundai</option>
+                    <option value="Tata">Tata</option>
+                    <option value="Mahindra">Mahindra</option>
+                    <option value="Kia">Kia</option>
+                    <option value="Skoda">Skoda</option>
+                    <option value="Volkswagen">Volkswagen</option>
+                    <option value="Renault">Renault</option>
+                    <option value="Audi">Audi</option>
+                    <option value="Mercedes-Benz">Mercedes-Benz</option>
+                    <option value="Jaguar">Jaguar</option>
+                    <option value="Volvo">Volvo</option>
+                    <option value="Porsche">Porsche</option>
                     <option value="MERCEDES-BENZ">Mercedes-Benz</option>
                     <option value="AUDI">Audi</option>
                     <option value="TOYOTA">Toyota</option>
@@ -158,6 +171,12 @@
                   <option value="Run & Drive Verified" selected>Run &amp; Drive</option>
                   <option value="Engine Starts">Engine Starts</option>
                   <option value="DEFAULT">Non-Operational</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="input-model" class="form-label">Model (CarDekho Catalog)</label>
+                <select id="input-model" class="form-control">
+                  <option value="">Auto / Make Median</option>
                 </select>
               </div>
               <button type="submit" class="btn btn-accent btn-block" id="btn-run-inspection">
@@ -221,8 +240,8 @@
               <div class="result-card-header">
                 <span class="result-card-label">Estimated repair cost</span>
                 <div class="currency-toggle currency-toggle-sm" id="result-currency-toggle">
-                  <button type="button" class="curr-btn active" data-currency="USD">$</button>
-                  <button type="button" class="curr-btn" data-currency="INR">₹</button>
+                  <button type="button" class="curr-btn" data-currency="USD">$</button>
+                  <button type="button" class="curr-btn active" data-currency="INR">₹</button>
                 </div>
               </div>
               <div class="cost-value" id="res-cost-val">&mdash;</div>
@@ -230,6 +249,7 @@
                 <span class="cost-tag">Preliminary estimate</span>
               </div>
               <div class="cost-ci" id="res-ci-range">—</div>
+              <div class="cost-breakdown muted" id="res-cost-breakdown" style="font-size:11px;margin-top:6px;line-height:1.45"></div>
             </div>
 
             <!-- Severity Card -->
@@ -388,6 +408,6 @@
     </div>
   </footer>
 
-  <script src="app.js?v=2.2"></script>
+  <script src="app.js?v=2.3"></script>
 </body>
 </html>

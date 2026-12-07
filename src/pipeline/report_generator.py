@@ -42,17 +42,32 @@ class InspectionReportGenerator:
         cost_est = report_data["repair_cost_estimate"]
         summary = report_data["inspection_summary"]
         veh = report_data["vehicle_profile"]
+        model_suffix = f" {veh['model']}" if veh.get("model") else ""
+        inr_est = cost_est.get("estimated_cost_inr")
+        inr_ci = cost_est.get("confidence_interval_90_inr") or {}
+        inr_breakdown = cost_est.get("cost_breakdown_inr") or {}
+        inr_section = ""
+        if inr_est is not None:
+            inr_section = (
+                f"- **Estimated Repair Cost (INR Catalog):** **INR {inr_est:,.2f}**\n"
+                f"- **Estimated INR Range:** **INR {inr_ci.get('lower_bound', inr_est):,.2f} — INR {inr_ci.get('upper_bound', inr_est):,.2f}**\n"
+                f"- **INR Breakdown:** Parts INR {inr_breakdown.get('parts_total_inr', 0):,.2f} | "
+                f"Labour INR {inr_breakdown.get('labour_total_inr', 0):,.2f} | "
+                f"Paint INR {inr_breakdown.get('paint_total_inr', 0):,.2f} | "
+                f"GST (18%) INR {inr_breakdown.get('tax_gst_inr', 0):,.2f}\n"
+            )
 
         md_content = f"""# Vehicle Damage Inspection & Repair Cost Estimate
 
 **Report ID:** `{sample_id}`  
-**Vehicle:** {veh['year']} {veh['make']} ({veh['brand_tier'].capitalize()})  
+**Vehicle:** {veh['year']} {veh['make']}{model_suffix} ({veh['brand_tier'].capitalize()})  
 **Operability:** {"Runs & Drives" if veh['operable'] else "Inoperable"}  
 
 ---
 
 ## Actuarial Repair Cost Estimate
 - **Estimated Repair Cost:** **${cost_est['estimated_cost_usd']:,.2f}**
+{inr_section}
 - **90% Prediction Interval:** **${cost_est['confidence_interval_90_usd']['lower_bound']:,.2f} — ${cost_est['confidence_interval_90_usd']['upper_bound']:,.2f}**
 - **Primary Cost Driver:** {cost_est['primary_cost_driver']}
 
@@ -65,11 +80,14 @@ class InspectionReportGenerator:
 - **Damage Severity Index (DSI):** {summary['max_dsi_score']} ({summary['composite_severity'].upper()})
 
 ### Damage Itemization
-| # | Damage Type | Component | Sector | Severity | DSI | Conf |
-|---|---|---|---|---|---|---|
+| # | Damage Type | Component | Sector | Severity | DSI | Action | Est. Cost (INR) | Conf |
+|---|---|---|---|---|---|---|---|---|
 """
         for i, d in enumerate(report_data["detected_damages"], 1):
-            md_content += f"| {i} | **{d['damage_type']}** | `{d['component']}` | {d['copart_sector']} | {d['severity_grade']} | {d['dsi_score']} | {d['confidence']:.2f} |\n"
+            est_inr = d.get("estimated_total_repair_cost_inr")
+            est_inr_str = f"INR {est_inr:,.2f}" if est_inr is not None else "-"
+            action_str = d.get("repair_action", "-")
+            md_content += f"| {i} | **{d['damage_type']}** | `{d['component']}` | {d['copart_sector']} | {d['severity_grade']} | {d['dsi_score']} | `{action_str}` | {est_inr_str} | {d['confidence']:.2f} |\n"
 
         md_content += f"""
 ---

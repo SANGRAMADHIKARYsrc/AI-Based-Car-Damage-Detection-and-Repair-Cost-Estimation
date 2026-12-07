@@ -195,6 +195,9 @@ class CarDamageAIPipeline:
                 "damage_type": damage_type,
                 "component": comp_name,
                 "norm_area": norm_area,
+                "dsi_score": dsi_res["dsi_score"],
+                "severity_grade": dsi_res["severity_grade"],
+                "copart_sector": comp_info["copart_sector"],
                 "confidence": conf,
             })
 
@@ -205,12 +208,28 @@ class CarDamageAIPipeline:
         )
 
         # 6. Generate Annotated Overlay Image
+        for dmg, part_cost in zip(processed_damages, cost_result.get("part_wise_costs", [])):
+            dmg["repair_action"] = part_cost["repair_action"]
+            dmg["catalog_part_name"] = part_cost["catalog_part_name"]
+            dmg["oem_part_number"] = part_cost["oem_part_number"]
+            dmg["listed_part_price_inr"] = part_cost["listed_part_price_inr"]
+            dmg["part_cost_inr"] = part_cost["part_cost_inr"]
+            dmg["labour_hours"] = part_cost["labour_hours"]
+            dmg["labour_rate_inr_per_hour"] = part_cost["labour_rate_inr_per_hour"]
+            dmg["labour_cost_inr"] = part_cost["labour_cost_inr"]
+            dmg["paint_material_cost_inr"] = part_cost["paint_material_cost_inr"]
+            dmg["tax_inr"] = part_cost["tax_inr"]
+            dmg["estimated_total_repair_cost_inr"] = part_cost["estimated_total_repair_cost_inr"]
+            dmg["price_source"] = part_cost["price_source"]
+            dmg["deduplicated_same_part"] = part_cost["deduplicated_same_part"]
+
         annotated_img = self._render_annotated_image(img_bgr, processed_damages, cost_result)
 
         # Compile final inspection report
         report = {
             "vehicle_profile": {
                 "make": vehicle_metadata.get("make", "TOYOTA"),
+                "model": cost_result["vehicle_summary"].get("model") or vehicle_metadata.get("model"),
                 "year": vehicle_metadata.get("year", 2021),
                 "vehicle_age": cost_result["vehicle_summary"]["age_years"],
                 "brand_tier": cost_result["vehicle_summary"]["brand_tier"],
@@ -229,6 +248,10 @@ class CarDamageAIPipeline:
             "repair_cost_estimate": {
                 "estimated_cost_usd": cost_result["estimated_cost_usd"],
                 "confidence_interval_90_usd": cost_result["confidence_interval_90_usd"],
+                "estimated_cost_inr": cost_result.get("estimated_cost_inr"),
+                "confidence_interval_90_inr": cost_result.get("confidence_interval_90_inr"),
+                "cost_breakdown_inr": cost_result.get("cost_breakdown_inr"),
+                "catalog_match_summary": cost_result.get("catalog_match_summary"),
                 "primary_cost_driver": cost_result["primary_cost_driver"],
             },
             "detected_damages": processed_damages,
@@ -294,13 +317,21 @@ class CarDamageAIPipeline:
         cost_val = cost_res["estimated_cost_usd"]
         ci_low = cost_res["confidence_interval_90_usd"]["lower_bound"]
         ci_high = cost_res["confidence_interval_90_usd"]["upper_bound"]
+        if cost_res.get("estimated_cost_inr") is not None:
+            inr_val = cost_res["estimated_cost_inr"]
+            inr_ci = cost_res.get("confidence_interval_90_inr", {})
+            inr_lo = inr_ci.get("lower_bound", inr_val)
+            inr_hi = inr_ci.get("upper_bound", inr_val)
+            cost_banner_str = f"EST. COST: INR {inr_val:,.0f} [EST. RANGE: INR {inr_lo:,.0f} - {inr_hi:,.0f}]"
+        else:
+            cost_banner_str = f"EST. REPAIR COST: ${cost_val:,.2f} [90% PI: ${ci_low:,.0f} - ${ci_high:,.0f}]"
 
         title_text = "CAR DAMAGE AI INSPECTION & COST ESTIMATE"
         cv2.putText(banner, title_text, (20, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2)
 
         stats_text = (
             f"Damages: {len(damages)} | DSI: {cost_res['visual_summary']['dsi_score']} ({cost_res['visual_summary']['severity_grade'].upper()}) | "
-            f"EST. REPAIR COST: ${cost_val:,.2f} [90% PI: ${ci_low:,.0f} - ${ci_high:,.0f}]"
+            f"{cost_banner_str}"
         )
         cv2.putText(banner, stats_text, (20, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.60, (0, 230, 255), 2)
 

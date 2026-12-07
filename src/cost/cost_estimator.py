@@ -38,10 +38,13 @@ class RepairCostEstimator:
         model_path: str = "models/cost/best_cost_model.joblib",
         quantile_path: str = "models/cost/quantile_models.joblib",
         preprocessor_path: str = "data/processed/cost_preprocessor.joblib",
+        catalog_path: str = "data/processed/cardekho_part_prices_inr.csv",
     ):
         self.model_path = Path(model_path)
         self.quantile_path = Path(quantile_path)
         self.preprocessor_path = Path(preprocessor_path)
+        from src.cost.part_catalog_estimator import PartCatalogCostEstimator
+        self.catalog_estimator = PartCatalogCostEstimator(catalog_path=catalog_path)
 
         if not self.model_path.exists():
             raise FileNotFoundError(f"Champion cost model not found at: {self.model_path}")
@@ -103,6 +106,11 @@ class RepairCostEstimator:
 
         return {
             "estimated_cost_usd": round(pred_dollar, 2),
+            **self.catalog_estimator.estimate_damage_cost_inr(
+                image_detections=image_detections,
+                vehicle_metadata=vehicle_metadata,
+                body_style=feature_dict["body_style_clean"],
+            ),
             "confidence_interval_90_usd": {
                 "lower_bound": round(lower, 2),
                 "upper_bound": round(upper, 2),
@@ -120,6 +128,7 @@ class RepairCostEstimator:
                 "year": vehicle_metadata.get("year", 2020),
                 "age_years": feature_dict["vehicle_age"],
                 "make": vehicle_metadata.get("make", "TOYOTA"),
+                "model": vehicle_metadata.get("model") or vehicle_metadata.get("model_or_generation"),
                 "brand_tier": feature_dict["brand_tier"],
                 "body_style": feature_dict["body_style_clean"],
                 "operable": bool(feature_dict["is_operable"]),
