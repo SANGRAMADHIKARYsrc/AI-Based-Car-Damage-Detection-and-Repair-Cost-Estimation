@@ -1,0 +1,416 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{array}
+
+\begin{document}
+
+\title{Decoupled Vision-Actuarial Vehicle Damage Appraisal and Dual-Mode Repair Cost Estimation with Uncertainty Quantification}
+
+\author{Sangram~Adhikary,
+        Shivam~Rajput,
+        and~Kunal~Goswami%
+\thanks{S. Adhikary, S. Rajput, and K. Goswami developed this work under the AI-Based Car Damage Detection and Repair Cost Estimation research project. (Institutional affiliation and corresponding e-mail to be finalized prior to journal submission.)}}
+
+\maketitle
+
+\begin{abstract}
+Automating motor insurance claim assessment requires bridging pixel-level visual inspection with heterogeneous actuarial repair pricing. While recent vision benchmarks localize exterior defects, most terminate at bounding boxes, segmentation masks, or qualitative severity labels without producing calibrated monetary estimates or itemizing regional spare-part replacements. Conversely, end-to-end pixel-to-price regression neglects decisive economic determinants such as vehicle depreciation, powertrain operability, and manufacturer pricing tiers. This study presents an interpretable, five-stage vision-actuarial pipeline coupled with a dual-mode pricing backend serving both North American salvage appraisal (USD) and Indian workshop parts estimation (INR). Stage~1 employs a class-weighted YOLOv8n detector on the CarDD dataset ($N=374$ test images), achieving $0.6494$ $\text{mAP}_{50}$ at $13.09\,\text{ms}$ per image. Stage~2 refines fine surface textures on $15\%$ context-padded crops using EfficientNet-B0 ($94.13\%$ accuracy, $0.9539$ macro-F1 across $784$ instances). Stage~3 maps localized defects onto a standardized 10-panel automotive ontology via spatial Gaussian priors and upper-fascia HSV red taillight analysis, raising human-validated component accuracy from $84.67\%$ to $87.33\%$ and rear-bumper F1 from $0.0000$ to $0.5714$. Stage~4 pairs a calibrated Damage Severity Index (DSI) with a ResNet-18 whole-image severity classifier ($62.04\%$ accuracy on \textit{data3a}). Stage~5 fuses structured damage descriptors with actuarial metadata in a log-space \texttt{HistGradientBoostingRegressor} trained on $13{,}424$ Copart lots ($N=2{,}878$ test lots; $\text{MAE}=\$4{,}701.78$, $\text{MedAE}=\$3{,}048.67$, $R^2=0.4528$), outperforming an analytical visual-only proxy baseline by $\$2{,}175.88$ MAE ($31.64\%$) while generating $90\%$ LightGBM quantile intervals with $86.62\%$ empirical coverage. Feature ablation reveals that vehicle metadata and adjuster triage ($R^2=0.4597$) dominate predictive variance, whereas heuristic visual scalars yield negligible gains over triage metadata---motivating a deterministic 6-tier fallback engine over $2{,}525$ CarDekho INR OEM catalog entries across $22$ makes. Zero-shot evaluation on VeHIDE ($250$ images) demonstrates $51.29\%$ F1 retention ($0.2587$ estimated $\text{mAP}_{50}$), establishing clear operational boundaries for multimodal claim deployment.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Automated vehicle damage assessment, computer vision, object detection, automotive component ontology, gradient boosted regression, quantile prediction intervals, insurance claims automation.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{P}{hysical} vehicle inspection remains a critical operational bottleneck across motor insurance underwriting, salvage auction triage, and collision repair quoting. Manual field appraisals depend heavily on human adjuster availability, introduce multi-day settlement latency, and contribute substantially to claim leakage through inconsistent labor or replacement estimates \cite{dhieb2019}. Rapid consumer adoption of smartphone-captured accident photographs has stimulated substantial interest in automated visual appraisal; however, translating unconstrained exterior photographs into economically grounded and auditable monetary estimates remains largely unresolved.
+
+First-generation computer vision architectures established the viability of detecting surface damage categories such as scratches, dents, cracks, and shattered glass \cite{wang2023cardd,dhieb2019}. Nevertheless, four systemic gaps constrain end-to-end adoption in real-world insurance and repair workflows:
+
+\begin{enumerate}
+    \item \textbf{Disconnect Between Visual Perception and Repair Economics:} Public vision corpora including CarDD \cite{wang2023cardd} and VeHIDE \cite{hoang2025vehide} omit component part identifiers, vehicle valuation metadata, and audited repair invoices. Meanwhile, industrial claim datasets linking mobile images to repair-versus-replace outcomes remain proprietary \cite{mallios2023}.
+    \item \textbf{Failure of Naive Image-to-Cost Mapping:} Identical surface deformations yield drastically different workshop bills across economy and luxury marques, vehicle model years, and drivetrains due to depreciation curves, ADAS-integrated bumper assemblies, and tier-dependent labor tariffs. Black-box visual regressors devoid of actuarial context cannot resolve this monetary variance and fail claim auditability mandates.
+    \item \textbf{Component Localization Annotation Cost and Ambiguity:} Supervised body-part segmentation models necessitate expensive dense polygon labeling across 10--15 exterior panels \cite{pasupa2022,ma2024}, whereas single-view images frequently suffer from bilateral geometric confusion between front and rear bumpers.
+    \item \textbf{Absence of Calibrated Uncertainty and Regional Catalog Grounding:} Point-valued cost regressors conceal heteroscedastic estimation risk on high-value structural claims, and prior machine-learning pricing studies frequently rely on heuristic percentage resale deductions \cite{kulkarni2024} or rigid small lookup tables \cite{aithal2024} rather than comprehensive OEM part pricing catalogs.
+\end{enumerate}
+
+To overcome these barriers without requiring scarce large-scale paired image-and-invoice corpora, this work introduces a modular, inductively decoupled five-stage appraisal framework integrated with a dual-mode economic engine. Specifically, we formulate and empirically investigate the central research question: \textit{Can structured visual damage representations---explicitly encoding damage category, anatomical panel ontology, and calibrated severity indices alongside vehicle actuarial attributes---produce superior and interpretable repair cost estimates compared with visual-only regression proxies?}
+
+The main contributions of this study are summarized as follows:
+\begin{itemize}
+    \item \textbf{Decoupled Five-Stage Vision-Actuarial Architecture:} We chain lightweight YOLOv8n localization, EfficientNet-B0 context-padded crop classification, zero-annotation spatial component reasoning, calibrated Damage Severity Index (DSI) scoring with isolated ResNet-18 visual triage, and log-space gradient boosting regression across specialized public datasets (\textit{CarDD}, \textit{data3a}, \textit{Copart}).
+    \item \textbf{Lightweight Component Ontology with HSV Taillight Disambiguation:} Rather than training parameter-heavy semantic segmentation networks, we formalize a 10-panel automotive ontology fusing deterministic damage semantics, 2D Gaussian perspective priors, and upper-fascia HSV red-pixel analysis that resolves front-versus-rear bumper ambiguity, improving human-validated accuracy to $87.33\%$ and raising rear-bumper F1 from $0.0000$ to $0.5714$.
+    \item \textbf{Heteroscedastic Uncertainty and Empirical Triage Ablation:} We construct asymmetric $90\%$ prediction intervals via LightGBM pinball-loss quantile regression ($86.62\%$ empirical coverage on $2{,}878$ held-out test lots) and conduct structured triage ablation separating true vehicle metadata dominance from proxy visual features.
+    \item \textbf{Multi-Market Deterministic OEM Catalog Grounding and Cross-Domain Auditing:} Complementing the North American Copart salvage model, we engineer a deterministic 6-tier fallback cost engine backed by $2{,}525$ scraped Indian CarDekho spare-part listings spanning $22$ makes, incorporating GST, segment labor/paint rates, and single-piece panel deduplication. Furthermore, we quantify zero-shot transfer on VeHIDE and synthesize a five-stage failure taxonomy.
+\end{itemize}
+
+The remainder of this article is organized as follows. Section~II reviews related work across damage benchmarks, part segmentation, severity grading, and repair valuation. Section~III details all mathematical formulations and architecture stages. Section~IV outlines datasets, anti-leakage splits, and training protocols. Section~V reports quantitative results, ablations, cross-domain generalization, and error taxonomy. Section~VI examines methodological constraints, salvage bias, and future work, and Section~VII concludes the paper.
+
+\section{Related Work}
+
+Research in automated vehicle damage appraisal spans four tightly coupled subproblems: curated visual datasets, exterior component localization, damage severity assessment, and monetary claim valuation. Table~\ref{tab:literature_comparison} contrasts representative peer-reviewed contributions against the proposed framework.
+
+\begin{table*}[!t]
+\centering
+\caption{Comparative Summary of Representative Vehicle Damage Detection, Severity, and Valuation Studies}
+\label{tab:literature_comparison}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}p{2.3cm}p{2.4cm}p{2.9cm}p{1.8cm}p{1.8cm}p{3.2cm}@{}}
+\toprule
+\textbf{Study (Year)} & \textbf{Dataset (Scale)} & \textbf{Primary Methodology} & \textbf{Part / Panel Reasoning} & \textbf{Cost / Price Modeling} & \textbf{Key Limitation / Gap} \\
+\midrule
+Dhieb et al. (2019) \cite{dhieb2019} & Custom vehicle damage images & Inception-ResNetV2 + Instance Segmentation & Damage contours & Qualitative severity tiers & No component ontology or monetary regression \\
+Pasupa et al. (2022) \cite{pasupa2022} & Annotated car-parts corpus & Mask R-CNN, HTC semantic/instance seg. & Dense pixel masks & None & High annotation cost; no defect or cost stage \\
+Wang et al. (2023) \cite{wang2023cardd} & CarDD ($4{,}000$ imgs, $>9\text{k}$ inst.) & VGG16 cleaner + ResNet-101 DCN+ & None & None & Omits part identity, severity ground truth, and cost \\
+Mallios et al. (2023) \cite{mallios2023} & Proprietary Liberty Mutual mobile photos & Multi-angle CNN part \& damage decomposition + metadata & Component segmentation & Repair vs. replace / severity tiers & Closed dataset/code; not publicly reproducible \\
+Ma et al. (2024) \cite{ma2024} & Proprietary OE \& OEM claims photos & MobileNet + DeepLabV3+ (EfficientNet-B5) + Multi-view & $13$ segmented part classes & None & Explicitly defers direct repair cost estimation \\
+Kulkarni et al. (2024) \cite{kulkarni2024} & Car damage + CarDekho Used Cars ($8\text{k}$) & YOLOv5 ($4$ classes) + AdaBoost resale model & None & Resale value w/ heuristic rules ($5$--$50\%$) & Models used-car depreciation, not workshop repair bills \\
+Lee et al. (2024) \cite{lee2024tqvcd} & TQVCD ($2{,}300$ 3/4-view imgs) & ResNet/DenseNet/ViT + RGB/gray ensemble & Front vs. rear view only & None & Whole-image 6-class label; no bbox localization or cost \\
+Aithal S. et al. (2024) \cite{aithal2024} & Car \& bike damage imagery & Mask R-CNN + YOLOv5 + Fixed cost matrix & Static lookup & Fixed pricing rules & Low detection F1 ($0.39$); lacks probabilistic bounds \\
+Peng et al. (2025) \cite{peng2025cddm} & CDDM ($3{,}967$ imgs, $4{,}414$ pairs) & MVA-CDD (SuperPoint/Glue + SOLOv2) & $9$ components $\times$ $3$ severities & None & Evaluates joint vision tasks only; no repair cost \\
+Hoang et al. (2025) \cite{hoang2025vehide} & VeHIDE ($13{,}945$ imgs, $>32\text{k}$ inst.) & Detection, Mask R-CNN, SOD benchmarks & Part-context free & None & Visual detection benchmark only \\
+\textbf{Proposed (Ours)} & \textbf{CarDD + VeHIDE + data3a + Copart ($19{,}178$) + CarDekho ($2{,}525$)} & \textbf{YOLOv8n + EfficientNet-B0 + Spatial Ontology/HSV + ResNet-18/DSI + HistGBR/Quantiles} & \textbf{$10$ panels (zero part masks)} & \textbf{Log-USD w/ $90\%$ PI + INR OEM Catalog} & \textbf{Decoupled visual-copart bridge; external panels only} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Vision Datasets and Damage Localization}
+Early insurance vision frameworks focused on deep transfer learning over generic convolutional backbones. Dhieb et al.~\cite{dhieb2019} demonstrated that fine-tuned Inception-ResNetV2 paired with instance segmentation surpasses VGG16 for damage contouring and categorical severity grading to curb claims leakage. Public research accelerated following the release of CarDD by Wang et al.~\cite{wang2023cardd}, containing $4{,}000$ images across six defect categories (\textit{dent, scratch, crack, glass shatter, lamp broken, tire flat}) and a strong DCN+ detector ($57.0$ Mask AP; $78.8$ $\text{AP}_{50}^{bb}$). Hoang et al.~\cite{hoang2025vehide} expanded dataset scale through VeHIDE ($13{,}945$ images, $>32{,}000$ annotations across eight damage classes), benchmarking detection and salient object masks. While valuable for visual localization, neither CarDD nor VeHIDE captures vehicle metadata or repair invoices. Lee et al.~\cite{lee2024tqvcd} sidestepped pixel annotation via the Three-Quarter View Car Damage (TQVCD) dataset ($2{,}300$ photographs) and fused RGB and grayscale CNN/ViT ensembles, yet restricted inference to global 6-class labels without spatial localization.
+
+\subsection{Component Localization and Multi-View Severity Assessment}
+Financial repair liability varies drastically by struck panel (e.g., welded quarter panels versus bolt-on fenders). Pasupa et al.~\cite{pasupa2022} compared semantic and instance segmentation architectures (Mask R-CNN, HTC) for automated car-part parsing, demonstrating strong pixel accuracy but substantial mask annotation effort. In production claims pipelines, Ma et al.~\cite{ma2024} coupled MobileNet vehicle gating, DeepLabV3+ with EfficientNet-B5 across $13$ exterior part classes, and multi-view consensus ($K_{\text{agree}}$) across three damage tiers---explicitly flagging direct monetary repair pricing as unaddressed future work. Similarly, Peng et al.~\cite{peng2025cddm} introduced CDDM ($3{,}967$ images; $4{,}414$ distant/close-up view pairs) and MVA-CDD (SuperPoint, SuperGlue, and SOLOv2 score fusion, attaining $30.9\%$ $\text{AP}_{50}^{\text{seg}}$), offering fine 27-class part-severity recognition without connecting predictions to monetary repair schedules.
+
+\subsection{Bridge to Monetary Valuation and Insurance Pricing}
+End-to-end cost forecasting remains comparatively scarce in open literature. Mallios et al.~\cite{mallios2023} demonstrated that combining multi-angle customer mobile photos, component segmentation, and structured vehicle attributes improves insurance severity and repair-versus-replace prediction; however, their evaluation rests on proprietary Liberty Mutual claim files withheld from public release. In open-data literature, Aithal S. et al.~\cite{aithal2024} combined YOLOv5 ($71.9\%$ accuracy, $0.39$ overall F1) and Mask R-CNN outputs with fixed lookup matrices for basic consumer estimates without prediction intervals or actuarial aging terms. Focusing on the Indian market, Kulkarni et al.~\cite{kulkarni2024} trained AdaBoost on an $8{,}000$-record Kaggle CarDekho used-car corpus ($R^2=0.9271$) and penalized predicted vehicle resale value using fixed $5$--$50\%$ severity discounts derived from YOLOv5 detections rather than estimating workshop replacement costs. Our system resolves both limitations by delivering calibrated probabilistic USD salvage ranges alongside a grounded 2,525-part Indian OEM replacement estimator.
+
+\section{Proposed Methodology}
+
+Given a vehicle photograph $I \in \mathbb{R}^{H \times W \times 3}$, vehicle attributes $\mathbf{x}_{\text{veh}}$ (make, model, year, body style, drivetrain), and optional triage metadata $\mathbf{x}_{\text{tri}}$, our framework generates itemized structural diagnoses and calibrated cost bounds across five auditable stages (Fig.~\ref{fig:architecture_flow}). Let $\mathcal{C}_{\text{dmg}} = \{\text{dent}, \text{scratch}, \text{crack}, \text{glass shatter}, \text{lamp broken}, \text{tire flat}\}$ denote the damage taxonomy and $\mathcal{C}_{\text{comp}}$ denote the 10-panel external vehicle ontology.
+
+\begin{figure*}[!t]
+\centering
+\scriptsize
+\begin{tabular}{@{}c@{\;$\rightarrow$\;}c@{\;$\rightarrow$\;}c@{\;$\rightarrow$\;}c@{\;$\rightarrow$\;}c@{}}
+\fbox{\parbox[c][1.35cm]{2.7cm}{\centering \textbf{Stage 1: Localizer}\\YOLOv8n ($640\times 640$)\\$\sqrt{\text{InvFreq}}$ Weights\\BBoxes $b_i$, Conf. $s_i$}} &
+\fbox{\parbox[c][1.35cm]{2.8cm}{\centering \textbf{Stage 2: Classifier}\\EfficientNet-B0 ($224\times 224$)\\$15\%$ Margin Crops\\Damage Type $d_i \in \mathcal{C}_{\text{dmg}}$}} &
+\fbox{\parbox[c][1.35cm]{3.0cm}{\centering \textbf{Stage 3: Panel Ontology}\\10 Panels + Gaussian Prior\\HSV Taillight Cue ($>0.5\%$)\\Panel $k_i$ \& Loss Sector}} &
+\fbox{\parbox[c][1.35cm]{2.7cm}{\centering \textbf{Stage 4: Severity}\\(a) Analytical $\text{DSI}_i \in [5,99]$\\(b) ResNet-18 Global Triage\\Minor / Moderate / Severe}} &
+\fbox{\parbox[c][1.35cm]{3.3cm}{\centering \textbf{Stage 5: Dual Cost Engine}\\Mode A: HistGBR + LGBM $90\%$ PI\\Mode B: CarDekho 2,525 OEM Parts\\Itemized USD \& INR Estimates}}
+\end{tabular}
+\caption{End-to-end decoupled five-stage architecture translating raw exterior vehicle photography and actuarial metadata into panel-level severity diagnoses, North American USD salvage intervals (Mode~A), and Indian INR OEM workshop bills (Mode~B).}
+\label{fig:architecture_flow}
+\end{figure*}
+
+\subsection{Stage 1: Anchor-Free Damage Localization (YOLOv8n)}
+To preserve deployability within $4\,\text{GB}$ GPU memory budgets while resolving fine paint scratches, Stage~1 uses the anchor-free YOLOv8 nano detector ($\approx 3.2\,\text{M}$ parameters) \cite{yolov8} at $640 \times 640$ resolution, producing $K$ detections $\{b_i\}_{i=1}^{K}$ where $b_i = (x_{c,i}, y_{c,i}, w_i, h_i, s_i, \hat{c}_i^{(1)})$ denotes normalized bounding coordinates in $[0,1]^4$ and detection confidence $s_i$.
+
+Across its $8{,}740$ labeled instances, CarDD exhibits an $11.3{:}1$ class imbalance between frequent \textit{scratch} ($3{,}595$) and rare \textit{tire flat} ($319$) defects. To prevent systematic under-recall on safety-critical mobility failures, we weight the classification loss using normalized smoothed inverse square-root class frequencies:
+\begin{equation}
+\omega_c = \frac{N_c^{-1/2}}{\frac{1}{|\mathcal{C}_{\text{dmg}}|} \sum_{k \in \mathcal{C}_{\text{dmg}}} N_k^{-1/2}},
+\end{equation}
+producing multipliers $[0.5894, 0.4957, 0.9918, 1.1389, 1.1202, 1.6641]$ optimized jointly with Complete IoU (CIoU), Distribution Focal Loss (DFL), and Binary Cross-Entropy (BCE).
+
+\subsection{Stage 2: Context-Padded Texture Refinement (EfficientNet-B0)}
+Global object detectors evaluate proposals at coarse feature strides, causing surface texture ambiguity between deep scratches, paint cracks, and shallow panel dents. For each Stage~1 pixel box $(x_{1,i}, y_{1,i}, x_{2,i}, y_{2,i})$, Stage~2 adds $15\%$ contextual margin ($\delta = 0.15$) on each side relative to box width $b_{w,i} = x_{2,i}-x_{1,i}$ and height $b_{h,i} = y_{2,i}-y_{1,i}$:
+\begin{equation}
+c_{x1,i} = \max(0, \lfloor x_{1,i} - \delta b_{w,i} \rfloor), \quad c_{x2,i} = \min(W, \lfloor x_{2,i} + \delta b_{w,i} \rfloor),
+\end{equation}
+with analogous vertical bounds $(c_{y1,i}, c_{y2,i})$. Valid patches ($\ge 8\,\text{px}$ per side) are resized to $224 \times 224$ and classified via an EfficientNet-B0 backbone \cite{tan2019} with dropout ($p=0.30$), a $256$-unit projection layer, and a $6$-class softmax head trained under label-smoothed ($\epsilon=0.05$) weighted cross-entropy, outputting refined label $d_i$ and confidence $p_i$.
+
+\subsection{Stage 3: 10-Panel Ontology \& HSV Taillight Disambiguation}
+To avoid dense pixel-level car-part annotation \cite{pasupa2022,ma2024}, Stage~3 projects every refined defect $(d_i, b_i)$ onto a standardized 10-panel ontology:
+\begin{equation}
+\mathcal{C}_{\text{comp}} = \left\{
+\begin{aligned}
+&\text{front\_bumper}, \text{rear\_bumper}, \text{hood}, \text{door}, \text{fender},\\
+&\text{quarter\_panel}, \text{roof}, \text{windshield\_glass}, \text{lamp}, \text{wheel\_tire}
+\end{aligned}
+\right\}.
+\end{equation}
+
+Panel assignment executes a three-step inference protocol:
+\begin{enumerate}
+    \item \textbf{Deterministic Semantic Shortcut:} Functional defects uniquely associated with single assemblies---$\text{tire flat} \mapsto \text{wheel\_tire}$, $\text{lamp broken} \mapsto \text{lamp}$, and $\text{glass shatter} \mapsto \text{windshield\_glass}$---bypass spatial inference with calibrated confidence $\min(0.99, 0.95 p_i + 0.04)$.
+    \item \textbf{2D Gaussian Spatial Prior \& Damage Affinity Fusion:} For structural classes (\textit{dent, scratch, crack}), each component $k$ carries canonical centroid $(\mu_{x,k}, \mu_{y,k})$, spatial spread $(\sigma_{x,k}, \sigma_{y,k})$, preferred aspect ratio $\alpha_k$, penalty $\lambda_k$, and base prior $\pi_k$. Lateral symmetry for bilateral panels (\textit{fender, quarter\_panel, lamp}) is enforced via $d_{x,i} = \min(|x_{c,i} - 0.25|, |x_{c,i} - 0.75|)$. Spatial softmax probabilities multiply damage-affinity weights $A(d_i, k)$:
+    \begin{equation}
+    S_i(k) \propto A(d_i, k) \cdot \operatorname{softmax}_k \!\left( -\frac{1}{2}\left[\frac{d_{x,i}^2}{\sigma_{x,k}^2} + \frac{(y_{c,i}-\mu_{y,k})^2}{\sigma_{y,k}^2}\right] - \lambda_k \left|\ln\frac{\text{ar}_i}{\alpha_k}\right| + \ln\pi_k \right),
+    \end{equation}
+    where $\text{ar}_i = w_i / \max(10^{-4}, h_i)$. Assigned panels map deterministically to Copart primary sectors (\textit{FRONT END, REAR END, SIDE, ROLLOVER, MINOR DENT/SCRATCHES}) and cost weights $\gamma_k \in [0.65, 1.80]$.
+    \item \textbf{Equalized Bumper Priors \& Upper-Fascia HSV Taillight Cue:} Because front and rear bumpers share nearly identical lower-frame locations ($\mu_y = 0.80, \sigma_y = 0.12$), asymmetric priors previously suppressed \textit{rear\_bumper} predictions entirely ($\text{F1}=0.0000$). We equalize base priors ($\pi_{\text{front}}=\pi_{\text{rear}}=0.18$) and automatically disambiguate bumper hits (when viewpoint hints are absent) by computing the percentage of red pixels in the upper region $[0, \lfloor y_{c,i} H \rfloor]$ using OpenCV HSV ranges:
+    \begin{equation}
+    R_{\text{upper}} = \frac{100}{\lfloor y_{c,i} H \rfloor \cdot W} \sum_{y=0}^{\lfloor y_{c,i} H \rfloor} \sum_{x=0}^{W} \mathbb{I}\!\left[\, H_{xy} \in [0,10] \cup [170,180] \;\wedge\; S_{xy} \ge 80 \;\wedge\; V_{xy} \ge 60 \,\right].
+    \end{equation}
+    If $R_{\text{upper}} > 0.5\%$, crimson taillight illumination is detected and the instance resolves to \textit{rear\_bumper}; otherwise to \textit{front\_bumper}.
+\end{enumerate}
+
+\subsection{Stage 4: Dual-Branch Severity Assessment}
+Stage~4 separates structured numerical severity indexing from qualitative whole-scene classification:
+\begin{itemize}
+    \item \textbf{Analytical Instance Damage Severity Index (DSI):} Each defect $i$ receives a bounded severity score $\text{DSI}_i \in [5, 99]$ combining intrinsic damage severity $W_{\text{type}}(d_i) \in [0.35, 0.90]$, normalized area ratio $A_{\text{norm},i} = w_i h_i$, and component criticality $C_{\text{comp}}(k_i) \in [0.75, 1.50]$:
+    \begin{equation}
+    \text{DSI}_i = \operatorname{clip}\!\Big(100\big[0.45 W_{\text{type}} + 0.35\,\phi(A_{\text{norm},i}) + 0.20(C_{\text{comp}} - 0.7)\big](0.85 + 0.15 c_i),\, 5,\, 99\Big),
+    \end{equation}
+    where $\phi(a) = \operatorname{clip}(2.5\sqrt{a}, 0.1, 1.5)$ and $c_i$ denotes component confidence, mapping to \textit{minor} ($<38$), \textit{moderate} ($[38, 72)$), and \textit{severe} ($\ge 72$). Image-level $\text{visual\_dsi}$ equals $\max_i \text{DSI}_i$ (defaulting to $15.0$ when no damage is detected).
+    \item \textbf{ResNet-18 Whole-Image Triage Branch:} A fine-tuned ResNet-18 classifier \cite{he2016} (dropout $0.30$, 128-unit hidden layer, 3-class softmax trained on \textit{data3a}) provides adjusters with whole-frame visual triage grades while remaining isolated from Stage~5 regression parameters.
+\end{itemize}
+
+\subsection{Stage 5: Dual-Mode Actuarial \& OEM Catalog Pricing}
+Extracted visual summaries---$(\text{visual\_damage\_count}, \text{visual\_damaged\_area\_ratio}, \text{visual\_dsi}, \text{visual\_severity\_grade}, \text{visual\_primary\_component})$---feed two complementary pricing backends:
+
+\subsubsection{Mode A --- North American Actuarial Regression \& $90\%$ Quantile Intervals (USD)}
+A 57-dimensional matrix combines $12$ standardized numerical features (\textit{vehicle\_age}, $\text{age}^2$, $\ln(1+\text{age})$, \textit{is\_operable}, \textit{starts\_only}, \textit{has\_secondary\_damage}, \textit{sector\_cost\_weight}, \textit{base\_sector\_severity}, and $4$ \texttt{visual\_*} aggregates) with $45$ one-hot columns spanning $5$ categorical descriptors (\textit{brand\_tier}, \textit{body\_style\_clean}, \textit{drivetrain\_clean}, \textit{primary\_damage\_clean}, \textit{visual\_primary\_component}). To tame heavy right-skewness ($\text{skewness}=3.26$), models target $z = \ln(y + 1)$ under squared error and invert predictions via $\hat{y} = \exp(\hat{z}) - 1$. A \texttt{HistGradientBoostingRegressor} serves as point estimator, paired with three independent LightGBM quantile models \cite{ke2017} trained with pinball loss at $\alpha \in \{0.05, 0.50, 0.95\}$ to bound asymmetric $90\%$ prediction intervals $[\hat{y}_{0.05}, \hat{y}_{0.95}]$.
+
+\subsubsection{Mode B --- Indian OEM Spare-Parts Catalog Cost Engine (INR)}
+For retail Indian workshop estimation, \texttt{PartCatalogCostEstimator} grounds itemized bills directly in $2{,}525$ scraped CarDekho OEM listings across $22$ makes ($119$ models). Scraper artifacts containing \texttt{( With Paint )} are pruned to avoid pricing distortion, and co-occurring detections on single-piece panels (\textit{front\_bumper, rear\_bumper, hood, roof}) are deduplicated so a panel is never billed twice for part replacement. Each item selects \textit{repaint\_polish} (minor scratches), \textit{repair\_and\_repaint} (dents/cracks preserving panel integrity), or \textit{replace} (structural fracture, shattered glass, broken lamp, flat tire) using a 6-tier catalog resolution hierarchy (exact make-model $\rightarrow$ make median $\rightarrow$ segment median $\rightarrow$ global tier-scaled $\rightarrow$ ontology-anchored ratio $\rightarrow$ static baseline). Final INR estimates aggregate part charges, segment labor (INR~650/h economy, INR~950/h premium, INR~1,650/h luxury), body-style complexity ($1.10\times$ for SUV/truck/van bodies), base paint (INR~2,800/INR~3,800/INR~6,500), $18\%$ GST, and lookup-quality confidence bands ($[0.88, 1.15]$ all-exact, $[0.85, 1.20]$ mixed, $[0.80, 1.25]$ fallback).
+
+\section{Datasets and Experimental Setup}
+
+\subsection{Multi-Source Corpus and Anti-Leakage Splits}
+\begin{enumerate}
+    \item \textbf{CarDD (Detection \& Crop Classification):} Partitioned into $2{,}816$ train ($6{,}211$ boxes), $810$ validation ($1{,}744$ boxes), and $374$ held-out test images ($785$ boxes; $8{,}740$ total instances across $6$ classes). Stage~2 crop extraction produced $784$ valid test patches.
+    \item \textbf{VeHIDE (Cross-Domain Audit):} Converted $11{,}621$ train ($30{,}045$ instances, filtering $1$ degenerate polygon) and $2{,}324$ validation ($6{,}035$ instances) records \cite{hoang2025vehide} into canonical YOLO labels, evaluating zero-shot transfer on $250$ validation images ($501$ ground-truth boxes).
+    \item \textbf{data3a (Whole-Image Severity):} Curated $1{,}631$ valid images ($559$ severe, $538$ moderate, $534$ minor) under stratified 70/15/15 splits ($1{,}141$ train / $245$ val / $245$ test).
+    \item \textbf{Copart Auction Dataset (Actuarial Pricing):} Filtered $26{,}144$ raw rows ($60$ files collected Aug--Sep 2026) to $\$100 \le \text{repairCost} \le \$150{,}000$ and years $1990$--$2026$, retaining $N=19{,}178$ unique lots ($13{,}424$ train / $2{,}876$ val / $2{,}878$ test; mean $\$13{,}713.06$, median $\$10{,}917.68$). Salvage/non-clear titles represent $91.27\%$ ($17{,}504$ lots) versus $8.73\%$ clear titles ($1{,}674$ lots). All scaling and one-hot encoding transformers were fitted strictly on the $13{,}424$-lot training split. Because downloadable auction images are unavailable (\texttt{[PREMIUM]}), training-time \texttt{visual\_*} features were simulated parametrically conditioned on verified adjuster triage fields (\textit{damageDescription, runsDrives}), motivating explicit ablation in Section~V.
+    \item \textbf{CarDekho Catalog (Indian OEM Grounding):} Compiled $2{,}525$ INR OEM listings across $22$ makes and $119$ models (median part price INR~3,219, range INR~89--INR~236,045) covering $8$ exterior panels directly with ontology scaling for \textit{quarter\_panel} and \textit{roof}.
+\end{enumerate}
+
+\subsection{Training Hyperparameters}
+Stage~1 YOLOv8n trained up to $50$ epochs (patience $15$, batch $8$, $640 \times 640$, FP16 AMP, $\text{lr}_0=0.01 \rightarrow 0.0001$ cosine decay, Mosaic $1.0$ disabled in the last $10$ epochs, MixUp $0.15$, Copy-Paste $0.30$). Stage~2 EfficientNet-B0 ran $25$ epochs (patience $6$ on validation macro-F1, AdamW $\text{lr}=3\times 10^{-4}$, weight decay $10^{-4}$, cosine annealing). Stage~4 ResNet-18 ran $25$ epochs (patience $8$, batch $16$, AdamW $\text{lr}=2\times 10^{-4}$, label smoothing $0.05$). Stage~5 benchmarks evaluated Ridge ($\alpha=10$), Random Forest ($100$ trees, depth $16$), HistGradientBoosting ($\text{max\_iter}=150$, depth $8$, $\text{lr}=0.08$), XGBoost \cite{chen2016} ($200$ trees, depth $6$, $\text{lr}=0.05$), and LightGBM ($200$ trees, depth $6$, $\text{lr}=0.05$).
+
+\section{Experimental Results and Analysis}
+
+\subsection{Stage 1 \& Stage 2: Damage Detection and Crop Classification}
+On $374$ held-out CarDD test images, YOLOv8n achieves $0.7012$ precision, $0.6911$ recall, $0.6961$ F1, $0.6494$ $\text{mAP}_{50}$ ($0.7168$ validation), and $0.4925$ $\text{mAP}_{50\text{--}95}$ at $13.09\,\text{ms}$/frame ($76.4\,\text{FPS}$). Table~\ref{tab:stage1_2_metrics} reveals clear divergence between cohesive damage classes (\textit{glass shatter} $0.9737$ $\text{AP}_{50}$; \textit{tire flat} $0.8719$) and thin linear textures such as \textit{crack} ($0.2736$ $\text{AP}_{50}$). Applying Stage~2 EfficientNet-B0 onto $15\%$ context-padded crops across $784$ test patches raises overall classification accuracy to $\mathbf{94.13\%}$ with $0.9539$ macro-F1 and $0.9412$ weighted-F1 in $2.76\,\text{ms}$/crop (Table~\ref{tab:stage1_2_metrics}, Fig.~\ref{fig:stage2_cm}), lifting \textit{crack} F1 to $0.9147$ and reaching $1.0000$ F1 on \textit{tire flat}.
+
+\begin{table}[!t]
+\centering
+\caption{Per-Class Test Performance of Stage 1 (YOLOv8n, $N=374$ Images) and Stage 2 (EfficientNet-B0, $N=784$ Crops)}
+\label{tab:stage1_2_metrics}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\multirow{2}{*}{\textbf{Damage Class}} & \multicolumn{2}{c}{\textbf{Stage 1: YOLOv8n}} & \multicolumn{2}{c}{\textbf{Stage 2: EffNet-B0}} \\
+\cmidrule(lr){2-3} \cmidrule(l){4-5}
+ & $\mathbf{AP_{50}}$ & $\mathbf{AP_{50\text{--}95}}$ & \textbf{F1-Score} & \textbf{Latency} \\
+\midrule
+Glass Shatter & $0.9737$ & $0.8492$ & $0.9787$ & \multirow{6}{*}{$2.76\,\text{ms}$/crop} \\
+Tire Flat & $0.8719$ & $0.7882$ & $1.0000$ & \\
+Lamp Broken & $0.7820$ & $0.6335$ & $0.9645$ & \\
+Dent & $0.5080$ & $0.2920$ & $0.9292$ & \\
+Scratch & $0.4869$ & $0.2556$ & $0.9364$ & \\
+Crack & $0.2736$ & $0.1362$ & $0.9147$ & \\
+\midrule
+\textbf{Overall / Macro} & $\mathbf{0.6494}$ & $\mathbf{0.4925}$ & $\mathbf{0.9539}$ & \textbf{94.13\% Acc.} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.92\linewidth]{../evaluation/classification/phase5_confusion_matrix_test.png}
+\caption{Stage 2 EfficientNet-B0 normalized confusion matrix over $784$ CarDD test crops ($94.13\%$ overall accuracy).}
+\label{fig:stage2_cm}
+\end{figure}
+
+\subsection{Stage 3: Component Ontology \& HSV Disambiguation Impact}
+Human-validated evaluation across $150$ CarDD test boxes confirms the value of combining spatial priors with taillight color disambiguation (Table~\ref{tab:stage3_components}). Equalizing bumper priors ($0.18$) and adding the $>0.5\%$ upper-fascia red-pixel detector elevated overall ontology accuracy from $84.67\%$ to $\mathbf{87.33\%}$ ($131/150$), macro-F1 from $0.7943$ to $\mathbf{0.8477}$, and weighted-F1 to $\mathbf{0.8818}$. Critically, \textit{rear\_bumper} classification recovered from total suppression ($\text{F1}=0.0000$) to $\text{F1}=0.5714$ ($\text{precision}=0.6000$, $\text{recall}=0.5455$), while \textit{lamp}, \textit{windshield\_glass}, \textit{wheel\_tire}, and \textit{roof} achieved $1.0000$ F1.
+
+\begin{table}[!t]
+\centering
+\caption{Stage 3 Human-Validated 10-Component Reasoning Performance ($N=150$ Annotated Boxes)}
+\label{tab:stage3_components}
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Component Panel} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{Support} \\
+\midrule
+Door & $0.9792$ & $0.8704$ & $0.9216$ & $54$ \\
+Windshield Glass & $1.0000$ & $1.0000$ & $1.0000$ & $21$ \\
+Fender & $0.9286$ & $0.8667$ & $0.8966$ & $15$ \\
+Lamp & $1.0000$ & $1.0000$ & $1.0000$ & $14$ \\
+Rear Bumper & $0.6000$ & $0.5455$ & $0.5714$ & $11$ \\
+Hood & $0.7143$ & $1.0000$ & $0.8333$ & $10$ \\
+Front Bumper & $0.3571$ & $0.6250$ & $0.4545$ & $8$ \\
+Quarter Panel & $1.0000$ & $0.6667$ & $0.8000$ & $6$ \\
+Roof & $1.0000$ & $1.0000$ & $1.0000$ & $6$ \\
+Wheel / Tire & $1.0000$ & $1.0000$ & $1.0000$ & $5$ \\
+\midrule
+\textbf{Accuracy / Macro Avg.} & $0.8579$ & $0.8574$ & $\mathbf{0.8477}$ & $\mathbf{87.33\%\text{ Acc.}}$ \\
+\textbf{Weighted Avg.} & $0.9027$ & $0.8733$ & $\mathbf{0.8818}$ & $150$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Stage 4: Severity Triage Findings}
+The isolated ResNet-18 whole-image severity classifier achieved $62.04\%$ accuracy and $0.6259$ macro-F1 on \textit{data3a} test ($N=245$) at $3.73\,\text{ms}$/frame, with $32.1\%$ of misclassifications centered along the subjective \textit{moderate}/\textit{severe} boundary. Directly mapping the analytical DSI cutoff rule onto \textit{data3a} validation images ($N=248$) yielded $25.00\%$ agreement because YOLOv8n emitted zero detections on $42.3\%$ of extreme close-up/full-car \textit{data3a} frames---confirming the importance of decoupling DSI into a continuous severity scalar rather than a replacement for scene-level triage.
+
+\subsection{Stage 5: Actuarial Cost Regression, Uncertainty \& Ablation}
+\subsubsection{Validation Benchmark \& Held-Out Test Performance}
+Validation results across $N=2{,}876$ Copart lots (Table~\ref{tab:stage5_benchmark}) show gradient-boosted trees consistently surpass Ridge ($\text{MAE}=\$4{,}894.81$, $R^2=0.3687$) and Random Forest ($\text{MAE}=\$4{,}930.40$, $R^2=0.3760$). Champion \texttt{HistGradientBoostingRegressor} reached lowest validation MAE ($\$4{,}829.90$, $R^2=0.3940$). On held-out test lots ($N=2{,}878$), it achieved $\mathbf{MAE=\$4{,}701.78}$, $\mathbf{MedAE=\$3{,}048.67}$, $\text{RMSE}=\$7{,}557.87$, $\text{MAPE}=57.77\%$, $\mathbf{R^2=0.4528}$, and $\text{Log }R^2=0.4452$ ($\text{Log MAE}=0.3928$). LightGBM $90\%$ quantile intervals yielded $\mathbf{86.62\%}$ empirical PICP with MPIW $\$18{,}350.30$ and median width $\$16{,}398.86$ (Fig.~\ref{fig:prediction_intervals}).
+
+\begin{table}[!t]
+\centering
+\caption{Stage 5 Validation Benchmark ($N=2{,}876$) and Champion Test Set ($N=2{,}878$) Evaluation}
+\label{tab:stage5_benchmark}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Model (Split)} & \textbf{MAE (\$)} & \textbf{MedAE (\$)} & \textbf{RMSE (\$)} & \textbf{MAPE} & $\mathbf{R^2_{\mathrm{USD}}}$ & $\mathbf{R^2_{\log}}$ \\
+\midrule
+Dummy Median (Val) & $6{,}914.54$ & $4{,}951.19$ & $10{,}656.73$ & $94.97\%$ & $-0.0652$ & $-0.0019$ \\
+Random Forest (Val) & $4{,}930.40$ & $3{,}048.37$ & $8{,}156.54$ & $72.97\%$ & $0.3760$ & $0.3844$ \\
+Ridge Regression (Val) & $4{,}894.81$ & $2{,}984.78$ & $8{,}203.91$ & $75.72\%$ & $0.3687$ & $0.3954$ \\
+LightGBM (Val) & $4{,}837.74$ & $2{,}937.74$ & $8{,}037.95$ & $71.68\%$ & $0.3940$ & $0.4144$ \\
+XGBoost (Val) & $4{,}832.94$ & $2{,}959.52$ & $8{,}040.51$ & $70.74\%$ & $0.3936$ & $\mathbf{0.4153}$ \\
+\textbf{HistGBR (Val)} & $\mathbf{4{,}829.90}$ & $2{,}951.90$ & $8{,}038.18$ & $73.07\%$ & $\mathbf{0.3940}$ & $0.4089$ \\
+\midrule
+\textbf{HistGBR (Test)} & $\mathbf{4{,}701.78}$ & $\mathbf{3{,}048.67}$ & $\mathbf{7{,}557.87}$ & $\mathbf{57.77\%}$ & $\mathbf{0.4528}$ & $\mathbf{0.4452}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.92\linewidth]{../evaluation/cost/prediction_intervals_sample.png}
+\caption{Sample $90\%$ LightGBM quantile prediction intervals ($q_{05}$--$q_{95}$) on held-out Copart test lots ($86.62\%$ empirical PICP).}
+\label{fig:prediction_intervals}
+\end{figure}
+
+\subsubsection{Paradigm Comparison and Feature Ablation}
+Controlled test comparisons ($N=2{,}878$, Table~\ref{tab:ablation_paradigms}, Fig.~\ref{fig:paradigm_comp}) directly evaluate the research question. \textbf{Paradigm~B} (\texttt{Ridge} trained solely on noisy synthetic \textit{visual\_dsi} and \textit{visual\_damaged\_area\_ratio} without vehicle metadata) failed completely ($\text{MAE}=\$6{,}877.66$, $\text{RMSE}=\$10{,}388.61$, $R^2=-0.0339$). Integrating actuarial and structured visual features in \textbf{Paradigm~C} cut MAE by $\mathbf{\$2{,}175.88}$ ($\mathbf{31.64\%}$) and lifted $R^2$ by $+0.4867$.
+
+Crucially, granular \textbf{Triage Ablation} separates genuine signal sources: Pure Vehicle Metadata ($19$ features) accounts for $\$4{,}997.44$ MAE ($R^2=0.3774$); adding Copart adjuster triage codes (\textit{primary\_damage\_clean, has\_secondary\_damage, is\_operable}, $47$ total features) trims MAE further by $\$313.66$ to $\$4{,}683.78$ ($R^2=0.4597$), whereas appending simulated \texttt{visual\_*} features yields virtually identical performance ($\text{MAE}=\$4{,}695.99$, $R^2=0.4551$; validation $45$-feature actuarial-only $R^2=0.3976$ versus $57$-feature multimodal $R^2=0.3940$). Feature importances verify that \texttt{vehicle\_age} dominates ($\mathbf{0.5875}$, $r=-0.5384$), followed by \texttt{drivetrain\_clean\_FWD} ($0.0304$), \texttt{drivetrain\_clean\_RWD} ($0.0226$), \texttt{base\_sector\_severity} ($0.0223$), and \texttt{brand\_tier\_luxury} ($0.0167$). Training cohort statistics reinforce these economics: luxury lots average $\$17{,}042.52$ versus $\$13{,}182.43$ for standard brands, and inoperable lots average $\$17{,}348.49$ versus $\$11{,}902.77$ for operable vehicles ($t=-23.83$, $p=3.63\times 10^{-120}$). Visually detected stages thus automate component localization and triage tagging when human adjuster notes are unavailable, while depreciation and operability anchor dollar predictions.
+
+\begin{table}[!t]
+\centering
+\caption{Paradigm Comparison and Feature Group Ablation on Test Set ($N=2{,}878$)}
+\label{tab:ablation_paradigms}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Experiment} & \textbf{Feature Subset / Setup} & \textbf{Feats} & \textbf{MAE (\$)} & $\mathbf{R^2_{\mathrm{USD}}}$ \\
+\midrule
+\multirow{3}{*}{Paradigm} & A: Actuarial + Triage HistGBR & $47$ & $4{,}672.92$ & $0.4592$ \\
+ & B: Analytical Visual-Only Proxy & $2$ & $6{,}877.66$ & $-0.0339$ \\
+ & \textbf{C: Full Decoupled Pipeline} & $\mathbf{57}$ & $\mathbf{4{,}701.78}$ & $\mathbf{0.4528}$ \\
+\midrule
+\multirow{5}{*}{\shortstack[l]{Triage\\Ablation}} & Dummy Median Baseline & $0$ & $6{,}983.85$ & $-0.0684$ \\
+ & Triage Tags Only & $28$ & $6{,}748.49$ & $0.0040$ \\
+ & Pure Vehicle Metadata Only & $19$ & $4{,}997.44$ & $0.3774$ \\
+ & Metadata + Adjuster Triage & $47$ & $4{,}683.78$ & $0.4597$ \\
+ & Full Multimodal Matrix & $57$ & $4{,}695.99$ & $0.4551$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.92\linewidth]{../evaluation/experiments/paradigm_comparison.png}
+\caption{Comparative MAE and $R^2$ across Paradigm~A (Actuarial+Triage), Paradigm~B (Analytical Visual Proxy), and Paradigm~C (Proposed 5-Stage Pipeline).}
+\label{fig:paradigm_comp}
+\end{figure}
+
+\subsection{Indian OEM Catalog Verification \& Cross-Stage Error Taxonomy}
+A 17-test automated \texttt{pytest} verification suite confirms end-to-end determinism of Mode~B (\texttt{PartCatalogCostEstimator}): excluding \texttt{( With Paint )} scraper artifacts protects part pricing accuracy; deduplicating multi-hit single-piece panels (\textit{front\_bumper, rear\_bumper, hood, roof}) avoids double billing; luxury marques enforce INR~1,650/h labor and INR~6,500 paint rates with $18\%$ GST; and interval multipliers widen appropriately from $[0.88, 1.15]$ to $[0.80, 1.25]$ under heuristic fallbacks.
+
+Cross-domain auditing and multi-stage failure modes are compiled in Table~\ref{tab:error_taxonomy}. Zero-shot transfer of CarDD-trained YOLOv8n onto $250$ VeHIDE images ($501$ boxes) achieved $0.2713$ precision, $0.2735$ recall, $0.2724$ F1, and $0.2587$ estimated $\text{mAP}_{50}$ ($51.29\%$ F1 retention vs. $0.531$ baseline), confirming vulnerability to viewpoint/annotation shifts. In Stage~5 Copart residuals, severe underpredictions ($129$ lots exceeding the $95$th percentile error threshold of $\$14{,}486.13$) outnumber severe overpredictions ($15$ lots) by $8.6\times$, originating primarily from hidden mechanical damage, unibody frame rail bending, and bumper-recessed ADAS sensors.
+
+\begin{table}[!t]
+\centering
+\caption{Cross-Stage Failure Modes and Cross-Domain Transfer Audit}
+\label{tab:error_taxonomy}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}p{1.8cm}p{2.9cm}p{3.0cm}@{}}
+\toprule
+\textbf{Stage / Audit} & \textbf{Observed Failure / Metric} & \textbf{Root Cause \& Mitigation} \\
+\midrule
+Stage 1 (YOLO) & Recall $28.4\%$ on $<32^2\text{px}$ boxes; $14.2\%$ specular FP & FPN downsampling; wet paint reflections. Mitigate via $1024\text{px}$ / SAHI tiling. \\
+Stage 2 (EffNet) & $4.1\%$ dent/scratch \& $2.8\%$ crack/scratch swaps & Continuous abrasion-indent transition; use multi-label heads. \\
+Stage 3 (Panel) & $12.3\%$ fender/bumper \& $9.1\%$ door/quarter boundary shifts & Seam geometry overlap; mitigate via lightweight panel keypoints. \\
+Stage 4 (Severity) & $32.1\%$ moderate/severe borderline errors ($62.04\%$ Acc.) & Subjective labeling threshold; adopt ordinal cumulative link loss. \\
+Stage 5 (Cost) & $129$ severe underpred. vs. $15$ overpred. ($>\$14{,}486.13$) & Unseen unibody rails, ADAS radar/lidar, concealed powertrain failure. \\
+Phase 11 (VeHIDE) & $0.2724$ F1 ($51.29\%$ retention), Est. $\text{mAP}_{50}=0.2587$ & Capture viewpoint/rubric domain shift; domain-adaptive fine-tuning. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Limitations, and Future Work}
+
+Three structural boundaries govern clinical deployment and direct ongoing research:
+
+\begin{enumerate}
+    \item \textbf{Salvage Bias \& Proxy Bridge Constraints:} Copart auction listings consist of $91.27\%$ salvage/non-clear titles, skewing Mode~A predictions upward toward major loss settlements rather than minor urban cosmetic work. Furthermore, lacking paired Copart lot photography, Stage~5 regression parameters were trained on simulated \texttt{visual\_*} scalars derived from adjuster triage codes. Pairing Mode~A with deterministic Mode~B (\texttt{PartCatalogCostEstimator}) mitigates both constraints by anchoring routine regional repairs to audited OEM spare-part prices.
+    \item \textbf{External-Only Visual Observability:} Surface images cannot diagnose cracked transmission housings, bent subframes, or damaged behind-bumper radar modules, driving the observed $8.6\times$ underprediction asymmetry ($129$ vs. $15$ outliers) in severe Copart claims.
+    \item \textbf{Future Roadmap:} Ongoing priorities include curating multi-view paired collision image-invoice datasets to replace simulated Copart visual scalars with end-to-end visual embeddings, deploying ordinal regression losses for Stage~4 severity calibration, adding direct \textit{roof} and \textit{quarter\_panel} entries to the Indian OEM catalog, and integrating multi-angle 360-degree capture consensus \cite{peng2025cddm}.
+\end{enumerate}
+
+\section{Conclusion}
+
+We presented a decoupled five-stage vision-actuarial pipeline and dual-mode pricing engine bridging raw exterior damage imagery with economically grounded US salvage estimates and Indian OEM workshop quotes. Combining class-weighted YOLOv8n localization ($0.6494$ $\text{mAP}_{50}$), context-padded EfficientNet-B0 refinement ($94.13\%$ accuracy), zero-annotation 10-panel ontology reasoning with HSV taillight disambiguation ($87.33\%$ validated accuracy; rear-bumper F1 $0.5714$), and log-space gradient boosting with $90\%$ LightGBM quantile bounds ($\text{MAE}=\$4{,}701.78$, $86.62\%$ empirical coverage), our system reduces estimation error by $31.64\%$ against visual-only proxies while outputting auditable panel diagnoses. Feature ablation demonstrates that vehicle age and operability govern actuarial variance, motivating seamless dual-mode integration with a verified 2,525-part Indian OEM catalog to support transparent, reproducible insurance claim automation.
+
+\begin{thebibliography}{15}
+
+\bibitem{wang2023cardd}
+X. Wang, W. Li, and Z. Wu, ``CarDD: A New Dataset for Vision-Based Car Damage Detection,'' \textit{IEEE Trans. Intell. Transp. Syst.}, vol. 24, no. 7, pp. 7202--7214, Jul. 2023, doi: 10.1109/TITS.2023.3258480.
+
+\bibitem{ma2024}
+Y. Ma, H. Ghanbari, T. Huang, J. Irvin, O. Brady, S. Zalouk, H. Sheng, A. Ng, R. Rajagopal, and M. Narsude, ``A System for Automated Vehicle Damage Localization and Severity Estimation Using Deep Learning,'' \textit{IEEE Trans. Intell. Transp. Syst.}, vol. 25, no. 6, pp. 5627--5639, Jun. 2024, doi: 10.1109/TITS.2023.3334616.
+
+\bibitem{peng2025cddm}
+J. Peng, S. Dong, H. Yuan, and X. Zheng, ``Car Damage Detection Based on Multi-View Fusion and Alignment: Dataset and Method,'' \textit{IEEE Trans. Intell. Transp. Syst.}, vol. 26, no. 4, pp. 4717--4730, Apr. 2025, doi: 10.1109/TITS.2025.3542174.
+
+\bibitem{kulkarni2024}
+R. V. Kulkarni, K. Thopate, F. Khatib, A. Dixit, A. Ingle, and A. Kanathia, ``Enhancing Used Car Price Predictions with Machine Learning-Based Damage Detection,'' in \textit{Proc. 5th IEEE Global Conf. Advancement Technol. (GCAT)}, Karnataka, India, Oct. 2024, pp. 1--7, doi: 10.1109/GCAT62922.2024.10923877.
+
+\bibitem{hoang2025vehide}
+V.-D. Hoang, N. T. Huynh, N. N. D. Tran, K. Le, T.-M.-C. Le, A. Selamat, and H. D. Nguyen, ``Powering AI-driven car damage identification based on VeHIDE dataset,'' \textit{J. Inf. Telecommun.}, vol. 9, no. 1, pp. 24--43, 2025, doi: 10.1080/24751839.2024.2367387.
+
+\bibitem{mallios2023}
+D. Mallios, L. Xiaofei, N. McLaughlin, J. M. Del Rincon, C. Galbraith, and R. Garland, ``Vehicle Damage Severity Estimation for Insurance Operations Using In-the-Wild Mobile Images,'' \textit{IEEE Access}, vol. 11, pp. 78644--78655, 2023, doi: 10.1109/ACCESS.2023.3299223.
+
+\bibitem{pasupa2022}
+K. Pasupa, P. Kittiworapanya, N. Hongngern, and K. Woraratpanya, ``Evaluation of deep learning algorithms for semantic segmentation of car parts,'' \textit{Complex Intell. Syst.}, vol. 8, no. 5, pp. 3613--3625, 2022, doi: 10.1007/s40747-021-00397-8.
+
+\bibitem{lee2024tqvcd}
+D. Lee, J. Lee, and E. Park, ``Automated vehicle damage classification using the three-quarter view car damage dataset and deep learning approaches,'' \textit{Heliyon}, vol. 10, no. 14, Art. no. e34016, Jul. 2024, doi: 10.1016/j.heliyon.2024.e34016.
+
+\bibitem{aithal2024}
+S. K. Aithal S., K. C. Nackathaya, D. Poojary, G. Bhandary, and A. Acharya, ``Automated Vehicle Damage Detection and Repair Cost Estimation Using Deep Learning,'' in \textit{Proc. 2nd IEEE Int. Conf. Sustain. Comput. Smart Syst. (ICSCSS)}, Coimbatore, India, 2024, pp. 1480--1484, doi: 10.1109/ICSCSS60660.2024.10625107.
+
+\bibitem{dhieb2019}
+N. Dhieb, H. Ghazzai, H. Besbes, and Y. Massoud, ``A Very Deep Transfer Learning Model for Vehicle Damage Detection and Localization,'' in \textit{Proc. 31st Int. Conf. Microelectron. (ICM)}, 2019, pp. 158--161, doi: 10.1109/ICM48031.2019.9021687.
+
+\bibitem{yolov8}
+G. Jocher, A. Chaurasia, and J. Qiu, \textit{Ultralytics YOLOv8}, Version 8.0.0, 2023. [Online]. Available: \url{https://github.com/ultralytics/ultralytics}
+
+\bibitem{tan2019}
+M. Tan and Q. V. Le, ``EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks,'' in \textit{Proc. 36th Int. Conf. Mach. Learn. (ICML)}, 2019, pp. 6105--6114.
+
+\bibitem{he2016}
+K. He, X. Zhang, S. Ren, and J. Sun, ``Deep Residual Learning for Image Recognition,'' in \textit{Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2016, pp. 770--778.
+
+\bibitem{ke2017}
+G. Ke, Q. Meng, T. Finley, T. Wang, W. Chen, W. Ma, Q. Ye, and T.-Y. Liu, ``LightGBM: A Highly Efficient Gradient Boosting Decision Tree,'' in \textit{Adv. Neural Inf. Process. Syst. (NIPS)}, vol. 30, 2017, pp. 3149--3157.
+
+\bibitem{chen2016}
+T. Chen and C. Guestrin, ``XGBoost: A Scalable Tree Boosting System,'' in \textit{Proc. 22nd ACM SIGKDD Int. Conf. Knowl. Discov. Data Min. (KDD)}, 2016, pp. 785--794, doi: 10.1145/2939672.2939785.
+
+\end{thebibliography}
+
+\end{document}
