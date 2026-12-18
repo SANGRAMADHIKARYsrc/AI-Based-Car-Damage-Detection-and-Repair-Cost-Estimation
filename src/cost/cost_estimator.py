@@ -27,6 +27,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
+from src.cost.conformal import apply_cqr_intervals
 from src.cost.feature_engineering import extract_cost_features_from_visual_pipeline
 
 
@@ -39,10 +40,12 @@ class RepairCostEstimator:
         quantile_path: str = "models/cost/quantile_models.joblib",
         preprocessor_path: str = "data/processed/cost_preprocessor.joblib",
         catalog_path: str = "data/processed/cardekho_part_prices_inr.csv",
+        cqr_calibrator_path: str = "models/cost/cqr_calibrator.joblib",
     ):
         self.model_path = Path(model_path)
         self.quantile_path = Path(quantile_path)
         self.preprocessor_path = Path(preprocessor_path)
+        self.cqr_calibrator_path = Path(cqr_calibrator_path)
         from src.cost.part_catalog_estimator import PartCatalogCostEstimator
         self.catalog_estimator = PartCatalogCostEstimator(catalog_path=catalog_path)
 
@@ -52,6 +55,9 @@ class RepairCostEstimator:
         self.model = joblib.load(self.model_path)
         self.quantiles = (
             joblib.load(self.quantile_path) if self.quantile_path.exists() else None
+        )
+        self.cqr_calibrator = (
+            joblib.load(self.cqr_calibrator_path) if self.cqr_calibrator_path.exists() else None
         )
         self.preprocessor = joblib.load(self.preprocessor_path)
 
@@ -86,16 +92,32 @@ class RepairCostEstimator:
         pred_log = float(self.model.predict(X)[0])
         pred_dollar = float(np.expm1(pred_log))
 
-        # 4. Uncertainty Intervals
+        # 4. Uncertainty Intervals (Split CQR when calibrator is available)
+        abstain_for_review = False
+        calibration_method = "uncalibrated_quantile"
         if self.quantiles:
-            q05_log = float(self.quantiles["q_5"].predict(X)[0])
-            q95_log = float(self.quantiles["q_95"].predict(X)[0])
-            lower = float(min(np.expm1(q05_log), pred_dollar))
-            upper = float(max(np.expm1(q95_log), pred_dollar))
+            q05_raw = float(np.maximum(0.0, np.expm1(self.quantiles["q_5"].predict(X)[0])))
+            q95_raw = float(np.maximum(0.0, np.expm1(self.quantiles["q_95"].predict(X)[0])))
+            if self.cqr_calibrator is not None:
+                cqr_out = apply_cqr_intervals(
+                    np.array([q05_raw]),
+                    np.array([q95_raw]),
+                    self.cqr_calibrator,
+                    point_pred=np.array([pred_dollar]),
+                    abstain_rel_width=2.5,
+                )
+                lower = float(min(cqr_out["lower"][0], pred_dollar))
+                upper = float(max(cqr_out["upper"][0], pred_dollar))
+                abstain_for_review = bool(cqr_out["abstain"][0])
+                calibration_method = f"split_cqr_{self.cqr_calibrator.get('space', 'log')}"
+            else:
+                lower = float(min(q05_raw, pred_dollar))
+                upper = float(max(q95_raw, pred_dollar))
         else:
             # Fallback 20% margin
             lower = pred_dollar * 0.80
             upper = pred_dollar * 1.25
+            calibration_method = "heuristic_margin"
 
         # 5. Determine primary cost driver
         primary_driver = (
@@ -115,6 +137,8 @@ class RepairCostEstimator:
                 "lower_bound": round(lower, 2),
                 "upper_bound": round(upper, 2),
                 "interval_width": round(upper - lower, 2),
+                "calibration_method": calibration_method,
+                "abstain_for_review": abstain_for_review,
             },
             "visual_summary": {
                 "damage_count": feature_dict["visual_damage_count"],

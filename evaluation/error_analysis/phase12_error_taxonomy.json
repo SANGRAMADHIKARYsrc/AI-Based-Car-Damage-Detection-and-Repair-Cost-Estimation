@@ -1,93 +1,81 @@
 {
   "stage_1_yolo_detection": {
-    "component": "YOLOv8n Object Detector",
-    "primary_failure_modes": [
-      {
-        "mode": "Scale-Dependent Small Box Misses",
-        "frequency": "High (Recall drops to 28.4% on boxes < 32x32 pixels)",
-        "root_cause": "Receptive field downsampling in P5/P4 feature pyramid; fine hairline scratches lack sufficient pixel footprint",
-        "mitigation": "High-resolution inference (1024x1024) or slicing aided hyper-inference (SAHI)"
+    "component": "YOLOv8n Object Detector (CarDD Test N=374)",
+    "reported_mAP50": 0.6494,
+    "empirical_audit": {
+      "images_evaluated": 374,
+      "total_gt_boxes": 785,
+      "conf_threshold": 0.25,
+      "iou_match_threshold": 0.5,
+      "overall_recall_at_conf": 0.6459,
+      "miss_rate_at_conf_pct": 35.41,
+      "false_positive_share_pct": 43.85,
+      "total_tp": 507,
+      "total_fp": 396,
+      "scale_recall": {
+        "small_lt_32sq": {
+          "support": 7,
+          "matched": 1,
+          "recall": 0.1429
+        },
+        "medium_32sq_to_96sq": {
+          "support": 84,
+          "matched": 21,
+          "recall": 0.25
+        },
+        "large_ge_96sq": {
+          "support": 694,
+          "matched": 485,
+          "recall": 0.6988
+        }
       },
-      {
-        "mode": "Specular Highlight False Alarms",
-        "frequency": "Moderate (14.2% of False Positives)",
-        "root_cause": "Curved chrome bumpers and wet paint reflect sunlight streaks that mimic linear scratches",
-        "mitigation": "Polarized lens augmentation and brightness/contrast jittering"
-      },
-      {
-        "mode": "Extreme Aspect Ratio Distortion",
-        "frequency": "Low-Moderate (8.5% of FP)",
-        "root_cause": "Side swiping scratches spanning entire vehicle side profile have aspect ratios > 10:1",
-        "mitigation": "Deformable convolutional layers or polygon masks"
+      "extreme_aspect_ratio_gt_4": {
+        "support": 61,
+        "matched": 18,
+        "recall": 0.2951
       }
-    ]
+    }
   },
   "stage_2_damage_classification": {
-    "component": "EfficientNet-B0 Damage Classifier",
+    "component": "EfficientNet-B0 Crop Classifier (GT Crops N=784)",
     "accuracy": 0.9413,
-    "primary_failure_modes": [
-      {
-        "mode": "Dent vs Scratch Confusion",
-        "frequency": "4.1% of misclassifications",
-        "root_cause": "Deep paint scratches with slight metal indentation occupy visual continuum between deformation and surface abrasion",
-        "mitigation": "Multi-label classification head instead of mutually exclusive softmax"
-      },
-      {
-        "mode": "Fine Hairline Crack vs Scratch",
-        "frequency": "2.8% of misclassifications",
-        "root_cause": "Cracks on painted plastic bumpers look identical to surface scratches at 224x224 crop resolution",
-        "mitigation": "Depth estimation priors or edge-enhanced high-pass filter channel"
-      }
-    ]
+    "error_rate_pct": 5.87,
+    "total_errors": 46,
+    "dent_scratch_swaps": 28,
+    "dent_scratch_share_of_errors_pct": 60.87,
+    "crack_scratch_swaps": 8,
+    "crack_scratch_share_of_errors_pct": 17.39
   },
   "stage_3_component_identification": {
-    "component": "Ontology & Spatial Prior",
-    "primary_failure_modes": [
-      {
-        "mode": "Fender vs Front Bumper Boundary Overlap",
-        "frequency": "12.3% of component shifts",
-        "root_cause": "Wheel arch seam where plastic bumper wrap-around meets steel quarter fender",
-        "mitigation": "Semantic segmentation body-part parser (Mask2Former / DeepLabv3)"
-      },
-      {
-        "mode": "Door vs Rear Quarter Panel Boundary Overlap",
-        "frequency": "9.1% of component shifts",
-        "root_cause": "Rear dog-leg panel contiguous with rear passenger door",
-        "mitigation": "Vehicle keypoint perspective estimation"
-      }
-    ]
+    "component": "10-Panel Ontology & HSV Taillight Cue (N=150)",
+    "accuracy": 0.8733,
+    "error_rate_pct": 12.67,
+    "total_errors": 19,
+    "front_rear_bumper_swaps": 6,
+    "front_rear_bumper_share_of_errors_pct": 31.58,
+    "door_bumper_swaps": 6,
+    "fender_front_bumper_swaps": 2
   },
   "stage_4_severity_assessment": {
-    "component": "ResNet18 & Analytical DSI",
+    "component": "ResNet18 Severity (ce, data3a Test N=245)",
     "accuracy": 0.6204,
-    "primary_failure_modes": [
-      {
-        "mode": "Moderate vs Severe Borderline Ambiguity",
-        "frequency": "32.1% of severity confusion",
-        "root_cause": "Inherent subjectivity in human labeling of damage boundary between repairable (moderate) and total-replace (severe)",
-        "mitigation": "Ordinal regression loss (cumulative link models) rather than categorical cross-entropy"
-      }
-    ]
+    "error_rate_pct": 37.96,
+    "total_errors": 93,
+    "moderate_severe_swaps": 41,
+    "moderate_severe_share_of_errors_pct": 44.09,
+    "minor_moderate_swaps": 43,
+    "minor_severe_extreme_swaps": 9
   },
   "stage_5_repair_cost_regressor": {
-    "component": "HistGradientBoosting Regressor",
-    "test_mae_dollar": 4701.78,
+    "component": "HistGradientBoostingRegressor (Copart Test N=2878)",
     "diagnostics": {
       "total_test_samples": 2878,
       "mean_absolute_error_dollar": 4701.78,
       "median_absolute_error_dollar": 3048.67,
+      "gt_50pct_relative_error_rate_pct": 24.64,
       "p95_error_threshold_dollar": 14486.13,
       "severe_underprediction_count": 129,
-      "severe_overprediction_count": 15,
-      "underprediction_primary_causes": [
-        "Concealed powertrain / mechanical disability not visible in exterior panel photos",
-        "Structural frame rail misalignment requiring precision unibody jig bench realignment",
-        "High-cost OEM electronic modules (radar, lidar, adaptive cruise sensors behind plastic bumpers)"
-      ],
-      "overprediction_primary_causes": [
-        "Severe exterior cosmetic deformation where vehicle remained fully drivable and unibody stayed intact",
-        "Older vehicle models near salvage threshold where theoretical parts cost exceeds actual auction valuation"
-      ]
+      "severe_overprediction_count": 15
     }
   }
 }

@@ -1,0 +1,29 @@
+{
+  "timestamp": "2026-12-18T10:45:47.544231",
+  "git_head": "ebda8abaf1a258b525393c2ed8bc704b24296bf3",
+  "environment": {
+    "python": "3.10.11 (tags/v3.10.11:7d4cc5a, Apr  5 2023, 00:38:17) [MSC v.1929 64 bit (AMD64)]",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "torch": "2.4.1+cu124",
+    "cuda_available": true,
+    "gpu": "NVIDIA GeForce RTX 2050",
+    "ultralytics": "8.4.165",
+    "sklearn": "1.7.2",
+    "lightgbm": "4.7.0",
+    "xgboost": "3.2.0",
+    "catboost": "1.2.10",
+    "shap": "0.49.1"
+  },
+  "preserved_baseline_artifacts": [
+    "models/detection/phase4_yolov8n_baseline/weights/best.pt",
+    "models/classification/phase5_damage_classifier/best_classifier.pt",
+    "models/severity/phase7_severity_model/best_severity_model.pt",
+    "models/cost/best_cost_model.joblib",
+    "models/cost/quantile_models.joblib",
+    "evaluation/detection/phase4_test_report.json",
+    "evaluation/classification/phase5_test_report.json",
+    "evaluation/component/component_validation_results.json",
+    "evaluation/severity/phase7_severity_report_test.json",
+    "evaluation/cost/phase9_test_evaluation.json"
+  ]
+}

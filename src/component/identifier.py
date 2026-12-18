@@ -126,7 +126,7 @@ class VehicleComponentIdentifier:
         # Calculate final calibrated confidence
         confidence = float(np.clip(top_prob * 1.15, 0.45, 0.95))
 
-        # Disambiguate front vs rear bumper using visual taillight cues or viewpoint
+        # Disambiguate front vs rear bumper using localized taillight cues or viewpoint
         if primary_comp in ["front_bumper", "rear_bumper"]:
             if viewpoint_hint == "rear":
                 primary_comp = "rear_bumper"
@@ -138,12 +138,15 @@ class VehicleComponentIdentifier:
                 hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
                 red1 = cv2.inRange(hsv, (0, 80, 60), (10, 255, 255))
                 red2 = cv2.inRange(hsv, (170, 80, 60), (180, 255, 255))
-                red = (red1 | red2) > 0
-                upper_pct = float(np.mean(red[:upper_h, :]) * 100)
-                if upper_pct > 0.5:
+                red = ((red1 | red2) > 0)[:upper_h, :]
+                upper_pct = float(np.mean(red) * 100)
+                c1, c2 = int(0.35 * w), int(0.65 * w)
+                center_pct = float(np.mean(red[:, c1:c2]) * 100) if c2 > c1 else upper_pct
+                is_uniform_red_body = (upper_pct > 45.0) and (center_pct > 40.0)
+                if upper_pct > 0.5 and not is_uniform_red_body:
                     primary_comp = "rear_bumper"
                 else:
-                    primary_comp = "front_bumper" 
+                    primary_comp = "front_bumper"
 
         return {
             "primary_component": primary_comp,

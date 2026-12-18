@@ -211,13 +211,24 @@ def run_generalization_benchmark(
         else 0.0
     )
 
-    # In-Domain (CarDD test) baseline metrics from Phase 4
-    indomain_baseline = {
-        "precision": 0.651,
-        "recall": 0.448,
-        "f1_score": 0.531,
-        "mAP50": 0.508,
-    }
+    # In-Domain (CarDD test) baseline metrics loaded from saved Phase 4 report when available
+    phase4_rep_path = REPO_ROOT / "evaluation" / "detection" / "phase4_test_report.json"
+    if phase4_rep_path.exists():
+        with open(phase4_rep_path, "r", encoding="utf-8") as f:
+            p4_overall = json.load(f).get("overall_metrics", {})
+        indomain_baseline = {
+            "precision": round(float(p4_overall.get("precision", 0.7012)), 4),
+            "recall": round(float(p4_overall.get("recall", 0.6911)), 4),
+            "f1_score": round(float(p4_overall.get("f1", 0.6961)), 4),
+            "mAP50": round(float(p4_overall.get("mAP50", 0.6494)), 4),
+        }
+    else:
+        indomain_baseline = {
+            "precision": 0.7012,
+            "recall": 0.6911,
+            "f1_score": 0.6961,
+            "mAP50": 0.6494,
+        }
 
     # Per-class summary
     class_results = {}

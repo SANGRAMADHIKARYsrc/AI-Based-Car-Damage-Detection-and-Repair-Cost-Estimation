@@ -173,10 +173,10 @@ def train_and_benchmark(
         q_model.fit(X_train, y_train_log)
         quantile_models[f"q_{int(alpha * 100)}"] = q_model
 
-    # 3. Feature Ablation: Actuarial-only vs Actuarial + Visual
+    # 3. Feature Ablation: Actuarial-only (47 cols) vs Actuarial + Visual (57 cols)
     print("\n--- Running Feature Ablation Experiment ---")
-    # Identify indices of visual features
-    visual_kw = ["visual_", "sector_cost_weight", "base_sector_severity"]
+    # Identify indices of synthetic visual features only (keeping triage features intact)
+    visual_kw = ["visual_"]
     actuarial_indices = [
         i
         for i, col in enumerate(feature_names)
