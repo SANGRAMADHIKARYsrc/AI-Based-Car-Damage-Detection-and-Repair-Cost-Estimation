@@ -1,12 +1,14 @@
-"""CORAL Ordinal Severity Classifier and Ordinal Evaluation Metrics.
+"""CORAL Ordinal Severity Classifier, Multimodal Mask Fusion, and Ordinal Metrics.
 
 Implements Consistent Rank Logits (CORAL, Cao et al. 2020) for ordered
-vehicle damage severity classes: 0 = minor < 1 = moderate < 2 = severe.
+vehicle damage severity classes: 0 = minor < 1 = moderate < 2 = severe,
+supporting lightweight + high-capacity Cloud GPU backbones and multimodal
+visual + segmentation-mask fusion.
 """
 
 from __future__ import annotations
 
-from typing import Dict
+from typing import Dict, Tuple
 
 import numpy as np
 import torch
@@ -19,6 +21,64 @@ from sklearn.metrics import (
     cohen_kappa_score,
     f1_score,
 )
+
+SUPPORTED_SEVERITY_BACKBONES = (
+    "resnet18",
+    "efficientnet_b0",
+    "efficientnet_v2_s",
+    "convnext_tiny",
+    "convnext_small",
+    "swin_t",
+)
+
+
+def _build_vision_backbone(backbone_name: str, pretrained: bool) -> Tuple[nn.Module, int]:
+    """Instantiate torchvision visual feature extractor and return (module, out_dim)."""
+    if backbone_name == "resnet18":
+        weights = models.ResNet18_Weights.DEFAULT if pretrained else None
+        base = models.resnet18(weights=weights)
+        in_features = base.fc.in_features
+        base.fc = nn.Identity()
+        return base, in_features
+
+    if backbone_name == "efficientnet_b0":
+        weights = models.EfficientNet_B0_Weights.DEFAULT if pretrained else None
+        base = models.efficientnet_b0(weights=weights)
+        in_features = base.classifier[1].in_features
+        base.classifier = nn.Identity()
+        return base, in_features
+
+    if backbone_name == "efficientnet_v2_s":
+        weights = models.EfficientNet_V2_S_Weights.DEFAULT if pretrained else None
+        base = models.efficientnet_v2_s(weights=weights)
+        in_features = base.classifier[1].in_features
+        base.classifier = nn.Identity()
+        return base, in_features
+
+    if backbone_name == "convnext_tiny":
+        weights = models.ConvNeXt_Tiny_Weights.DEFAULT if pretrained else None
+        base = models.convnext_tiny(weights=weights)
+        in_features = base.classifier[2].in_features
+        base.classifier[2] = nn.Identity()
+        return base, in_features
+
+    if backbone_name == "convnext_small":
+        weights = models.ConvNeXt_Small_Weights.DEFAULT if pretrained else None
+        base = models.convnext_small(weights=weights)
+        in_features = base.classifier[2].in_features
+        base.classifier[2] = nn.Identity()
+        return base, in_features
+
+    if backbone_name == "swin_t":
+        weights = models.Swin_T_Weights.DEFAULT if pretrained else None
+        base = models.swin_t(weights=weights)
+        in_features = base.head.in_features
+        base.head = nn.Identity()
+        return base, in_features
+
+    raise ValueError(
+        f"Unsupported backbone: '{backbone_name}'. Choose from {SUPPORTED_SEVERITY_BACKBONES}"
+    )
 
 
 class CoralSeverityClassifier(nn.Module):
@@ -38,32 +98,11 @@ class CoralSeverityClassifier(nn.Module):
 
         self.backbone_name = backbone_name
         self.num_classes = num_classes
+        self.backbone, self.in_features = _build_vision_backbone(backbone_name, pretrained)
 
-        if backbone_name == "resnet18":
-            weights = models.ResNet18_Weights.DEFAULT if pretrained else None
-            base = models.resnet18(weights=weights)
-            in_features = base.fc.in_features
-            base.fc = nn.Identity()
-            self.backbone = base
-        elif backbone_name == "efficientnet_b0":
-            weights = models.EfficientNet_B0_Weights.DEFAULT if pretrained else None
-            base = models.efficientnet_b0(weights=weights)
-            in_features = base.classifier[1].in_features
-            base.classifier = nn.Identity()
-            self.backbone = base
-        elif backbone_name == "convnext_tiny":
-            weights = models.ConvNeXt_Tiny_Weights.DEFAULT if pretrained else None
-            base = models.convnext_tiny(weights=weights)
-            in_features = base.classifier[2].in_features
-            base.classifier[2] = nn.Identity()
-            self.backbone = base
-        else:
-            raise ValueError(f"Unsupported backbone: '{backbone_name}'")
-
-        self.in_features = in_features
         self.feature_proj = nn.Sequential(
             nn.Dropout(p=dropout_rate),
-            nn.Linear(in_features, hidden_dim),
+            nn.Linear(self.in_features, hidden_dim),
             nn.BatchNorm1d(hidden_dim),
             nn.ReLU(inplace=True),
             nn.Dropout(p=dropout_rate * 0.7),
@@ -84,6 +123,61 @@ class CoralSeverityClassifier(nn.Module):
 
     def predict_proba(self, x: torch.Tensor) -> torch.Tensor:
         return coral_logits_to_probs(self.forward(x))
+
+
+class MultimodalCoralSeverity(nn.Module):
+    """Fuses crop vision embeddings with segmentation mask & geometric tabular cues under CORAL."""
+
+    def __init__(
+        self,
+        backbone_name: str = "convnext_small",
+        tab_dim: int = 6,
+        num_classes: int = 3,
+        pretrained: bool = True,
+        dropout_rate: float = 0.3,
+        vision_dim: int = 128,
+        tab_hidden: int = 32,
+    ):
+        super().__init__()
+        if num_classes < 2:
+            raise ValueError(f"num_classes must be >= 2, got {num_classes}")
+
+        self.backbone_name = backbone_name
+        self.tab_dim = tab_dim
+        self.num_classes = num_classes
+        self.backbone, self.in_features = _build_vision_backbone(backbone_name, pretrained)
+
+        self.vision_proj = nn.Sequential(
+            nn.Dropout(p=dropout_rate),
+            nn.Linear(self.in_features, vision_dim),
+            nn.LayerNorm(vision_dim),
+            nn.GELU(),
+        )
+        self.tab_proj = nn.Sequential(
+            nn.Linear(tab_dim, tab_hidden),
+            nn.LayerNorm(tab_hidden),
+            nn.GELU(),
+        )
+        fused_dim = vision_dim + tab_hidden
+        self.fusion_head = nn.Sequential(
+            nn.Dropout(p=dropout_rate * 0.7),
+            nn.Linear(fused_dim, 64),
+            nn.GELU(),
+            nn.Linear(64, 1, bias=False),
+        )
+        self.coral_bias = nn.Parameter(
+            torch.linspace(0.5, -0.5, steps=num_classes - 1, dtype=torch.float32)
+        )
+
+    def forward(self, image: torch.Tensor, tabular_feats: torch.Tensor) -> torch.Tensor:
+        vis_emb = self.vision_proj(self.backbone(image))
+        tab_emb = self.tab_proj(tabular_feats.float())
+        fused = torch.cat([vis_emb, tab_emb], dim=-1)
+        shared_score = self.fusion_head(fused)
+        return shared_score + self.coral_bias.unsqueeze(0)
+
+    def predict_proba(self, image: torch.Tensor, tabular_feats: torch.Tensor) -> torch.Tensor:
+        return coral_logits_to_probs(self.forward(image, tabular_feats))
 
 
 def coral_loss(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:

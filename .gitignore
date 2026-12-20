@@ -35,3 +35,4 @@ data/raw/
 # Temporary run artifacts
 *.log
 scratch/
+catboost_info/

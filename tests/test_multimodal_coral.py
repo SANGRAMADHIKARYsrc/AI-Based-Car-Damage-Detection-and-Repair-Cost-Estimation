@@ -1,0 +1,68 @@
+"""TDD tests for 384px ConvNeXt-Small/Swin-T CORAL and Multimodal Mask-Fusion CORAL severity."""
+
+import sys
+from pathlib import Path
+
+import torch
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from src.severity.dataset import get_severity_transforms
+from src.severity.ordinal import (
+    CoralSeverityClassifier,
+    MultimodalCoralSeverity,
+    coral_logits_to_class,
+    coral_logits_to_probs,
+    coral_loss,
+)
+
+
+def test_phase_b_backbones_and_384_randaugment_transforms():
+    for backbone in ["convnext_small", "swin_t", "efficientnet_v2_s"]:
+        model = CoralSeverityClassifier(
+            backbone_name=backbone,
+            num_classes=3,
+            pretrained=False,
+        )
+        x = torch.randn(2, 3, 224, 224)
+        logits = model(x)
+        assert logits.shape == (2, 2)
+        probs = coral_logits_to_probs(logits)
+        assert torch.allclose(probs.sum(dim=-1), torch.ones(2), atol=1e-4)
+
+    tf_train = get_severity_transforms(img_size=384, is_train=True, use_randaugment=True)
+    tf_val = get_severity_transforms(img_size=384, is_train=False)
+    from PIL import Image
+
+    dummy_pil = Image.new("RGB", (400, 300), color=(110, 120, 130))
+    out_tr = tf_train(dummy_pil)
+    out_va = tf_val(dummy_pil)
+    assert out_tr.shape == (3, 384, 384)
+    assert out_va.shape == (3, 384, 384)
+
+
+def test_multimodal_coral_fuses_visual_and_mask_tabular_features():
+    model = MultimodalCoralSeverity(
+        backbone_name="convnext_tiny",
+        tab_dim=6,
+        num_classes=3,
+        pretrained=False,
+    )
+    img = torch.randn(4, 3, 224, 224)
+    tab = torch.tensor(
+        [
+            [0.02, 0.4, 0.9, 1.0, 0.0, 1.0],
+            [0.35, 0.8, 0.7, 0.0, 1.0, 3.0],
+            [0.10, 0.5, 0.8, 1.0, 0.0, 1.0],
+            [0.50, 0.9, 0.9, 0.0, 0.0, 2.0],
+        ],
+        dtype=torch.float32,
+    )
+    logits = model(img, tab)
+    assert logits.shape == (4, 2)
+    loss = coral_loss(logits, torch.tensor([0, 2, 1, 2], dtype=torch.long))
+    assert float(loss.item()) > 0.0
+    preds = coral_logits_to_class(logits)
+    assert preds.shape == (4,)

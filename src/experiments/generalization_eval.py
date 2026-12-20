@@ -31,9 +31,107 @@ VEHIDE_CAT_TO_CARDD = {
     5: "glass shatter",  # vo_kinh
     6: "crack",          # thung (puncture/hole)
 }
+VEHIDE_EXCLUDED_CATEGORIES = {"mat_bo_phan"}
 
 CARDD_CLASSES = ["dent", "scratch", "crack", "glass shatter", "lamp broken", "tire flat"]
 CARDD_CLASS_TO_ID = {name: i for i, name in enumerate(CARDD_CLASSES)}
+
+
+def evaluate_vehide_coco(
+    vehide_gt_json,
+    cardd_preds_json,
+    work_dir,
+    iou_type: str = "bbox",
+):
+    """Evaluate CarDD predictions across full VeHIDE COCO split, excluding mat_bo_phan."""
+    import json
+    from pathlib import Path
+    from src.detection.evaluate_coco_ap import evaluate_coco_predictions
+
+    gt_raw = json.loads(Path(vehide_gt_json).read_text(encoding="utf-8"))
+    preds_raw = json.loads(Path(cardd_preds_json).read_text(encoding="utf-8"))
+
+    # Map VeHIDE raw categories by name & ID to canonical CarDD class names
+    name_aliases = {
+        "tray_son": "scratch",
+        "mop_lom": "dent",
+        "rach": "crack",
+        "be_den": "lamp broken",
+        "vo_kinh": "glass shatter",
+        "thung": "crack",
+    }
+    raw_cat_to_cardd_id = {}
+    excluded_cats = set()
+    for cat in gt_raw.get("categories", []):
+        cid = int(cat["id"])
+        cname = str(cat.get("name", "")).strip().lower()
+        if cname in VEHIDE_EXCLUDED_CATEGORIES:
+            excluded_cats.add(cname)
+            continue
+        mapped_name = name_aliases.get(cname) or VEHIDE_CAT_TO_CARDD.get(cid)
+        if mapped_name and mapped_name in CARDD_CLASS_TO_ID:
+            # 1-indexed COCO category IDs corresponding to CARDD_CLASSES
+            raw_cat_to_cardd_id[cid] = CARDD_CLASS_TO_ID[mapped_name] + 1
+
+    filtered_anns = []
+    excluded_ann_count = 0
+    present_cardd_ids = set()
+    for ann in gt_raw.get("annotations", []):
+        raw_cid = int(ann["category_id"])
+        if raw_cid not in raw_cat_to_cardd_id:
+            excluded_ann_count += 1
+            continue
+        mapped_cid = raw_cat_to_cardd_id[raw_cid]
+        present_cardd_ids.add(mapped_cid)
+        filtered_anns.append({**ann, "category_id": mapped_cid})
+
+    canonical_cats = [{"id": i + 1, "name": name} for i, name in enumerate(CARDD_CLASSES)]
+    remapped_gt = {
+        "images": gt_raw.get("images", []),
+        "categories": canonical_cats,
+        "annotations": filtered_anns,
+    }
+
+    remapped_preds = []
+    for pred in preds_raw:
+        if "category_idx" in pred:
+            coco_cid = int(pred["category_idx"]) + 1
+        elif "category_id" in pred:
+            coco_cid = int(pred["category_id"])
+        else:
+            continue
+        if coco_cid not in present_cardd_ids:
+            continue
+        entry = {
+            "image_id": int(pred["image_id"]),
+            "category_id": coco_cid,
+            "bbox": pred["bbox"],
+            "score": float(pred["score"]),
+        }
+        if "segmentation" in pred:
+            entry["segmentation"] = pred["segmentation"]
+        remapped_preds.append(entry)
+
+    out_dir = Path(work_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    remapped_gt_path = out_dir / "vehide_remapped_gt.json"
+    remapped_pred_path = out_dir / "vehide_remapped_preds.json"
+    remapped_gt_path.write_text(json.dumps(remapped_gt), encoding="utf-8")
+    remapped_pred_path.write_text(json.dumps(remapped_preds), encoding="utf-8")
+
+    coco_metrics = evaluate_coco_predictions(remapped_gt_path, remapped_pred_path, iou_type=iou_type)
+    present_names = sorted(CARDD_CLASSES[cid - 1] for cid in present_cardd_ids)
+    absent_names = [name for name in CARDD_CLASSES if name not in present_names]
+
+    return {
+        "num_images_evaluated": len(remapped_gt["images"]),
+        "num_mapped_annotations": len(filtered_anns),
+        "excluded_categories": sorted(excluded_cats),
+        "excluded_annotations_count": excluded_ann_count,
+        "present_cardd_classes": present_names,
+        "absent_cardd_classes": absent_names,
+        "coco_metrics": coco_metrics,
+    }
 
 
 def compute_iou(box1: List[float], box2: List[float]) -> float:

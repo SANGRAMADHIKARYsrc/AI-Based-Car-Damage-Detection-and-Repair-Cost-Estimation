@@ -1,0 +1,58 @@
+"""TDD tests for custom Phase B P2-seg YAML configs and Albumentations trainer utilities."""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from src.detection.train_cloud_detector import (
+    apply_phase_b_augmentations,
+    build_phase_b_augmentations,
+    build_scaled_model_yaml,
+)
+
+
+def test_p2_seg_configs_instantiate_and_predict_dummy_image():
+    from ultralytics import YOLO
+
+    dummy_img = np.zeros((256, 256, 3), dtype=np.uint8)
+    for rel_path in [
+        "configs/phase_b/yolo11_seg_p2.yaml",
+        "configs/phase_b/yolo26_seg_p2.yaml",
+    ]:
+        cfg_path = REPO_ROOT / rel_path
+        assert cfg_path.exists(), f"Missing config: {cfg_path}"
+        parsed = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+        assert parsed["nc"] == 6
+
+        model = YOLO(str(cfg_path))
+        preds = model.predict(dummy_img, imgsz=256, verbose=False)
+        assert len(preds) == 1
+        assert preds[0].orig_shape == (256, 256)
+
+
+def test_scaled_yaml_and_phase_b_augmentations(tmp_path: Path):
+    base_cfg = REPO_ROOT / "configs/phase_b/yolo26_seg_p2.yaml"
+    scaled_path = build_scaled_model_yaml(base_cfg, scale="m", out_dir=tmp_path)
+    assert "yolo26m" in scaled_path.name
+    assert scaled_path.exists()
+
+    transforms = build_phase_b_augmentations(p=1.0)
+    assert len(transforms) >= 2
+
+    img = np.full((256, 256, 3), 128, dtype=np.uint8)
+    aug_res = apply_phase_b_augmentations(
+        image_rgb=img,
+        bboxes=[[20.0, 20.0, 100.0, 100.0]],
+        category_ids=[1],
+        p=1.0,
+    )
+    assert aug_res["image"].shape == (256, 256, 3)
+    assert aug_res["image"].dtype == np.uint8
+    assert len(aug_res["bboxes"]) == 1
+    assert aug_res["category_ids"] == [1]

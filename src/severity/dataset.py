@@ -25,18 +25,24 @@ def get_severity_transforms(
     is_train: bool = True,
     mean: Tuple[float, float, float] = (0.485, 0.456, 0.406),
     std: Tuple[float, float, float] = (0.229, 0.224, 0.225),
+    use_randaugment: bool = False,
 ) -> T.Compose:
     """Return torchvision transform pipeline for severity classification."""
     if is_train:
-        return T.Compose([
+        ops = [
             T.Resize((img_size + 32, img_size + 32)),
             T.RandomCrop((img_size, img_size)),
             T.RandomHorizontalFlip(p=0.5),
             T.RandomRotation(degrees=15),
+        ]
+        if use_randaugment:
+            ops.append(T.RandAugment(num_ops=2, magnitude=7))
+        ops.extend([
             T.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
         ])
+        return T.Compose(ops)
     else:
         return T.Compose([
             T.Resize((img_size, img_size)),

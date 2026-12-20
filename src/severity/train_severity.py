@@ -150,7 +150,8 @@ def train(args):
     backbone_name = args.backbone or cfg["model"].get("backbone", "resnet18")
     seed = args.seed if args.seed is not None else cfg["training"].get("random_seed", 42)
     patience = cfg["training"].get("patience", 8)
-    img_size = cfg["training"].get("image_size", 224)
+    img_size = args.img_size or cfg["training"].get("image_size", 224)
+    use_randaugment = bool(getattr(args, "randaugment", False) or cfg["training"].get("use_randaugment", False))
     loss_type = args.loss
 
     cfg = {**cfg, "model": {**cfg["model"], "backbone": backbone_name}}
@@ -167,7 +168,7 @@ def train(args):
     strat_meta_path = PROJECT_ROOT / "data" / "processed" / "severity_metadata_stratified.csv"
     stratified_df.to_csv(strat_meta_path, index=False)
 
-    train_tf = get_severity_transforms(img_size=img_size, is_train=True)
+    train_tf = get_severity_transforms(img_size=img_size, is_train=True, use_randaugment=use_randaugment)
     val_tf = get_severity_transforms(img_size=img_size, is_train=False)
 
     train_ds = SeverityDataset(stratified_df, split="train", transform=train_tf, project_root=PROJECT_ROOT)
@@ -308,5 +309,7 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--out-dir", type=str, default=None)
     parser.add_argument("--device", type=str, default="cuda")
+    parser.add_argument("--img-size", type=int, default=None)
+    parser.add_argument("--randaugment", action="store_true")
     args = parser.parse_args()
     train(args)

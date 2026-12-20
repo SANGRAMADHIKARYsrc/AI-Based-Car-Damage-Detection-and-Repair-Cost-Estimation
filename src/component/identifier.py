@@ -159,3 +159,49 @@ class VehicleComponentIdentifier:
                 for c, p in sorted_candidates[:4]
             ],
         }
+
+
+def assign_panels_by_mask_overlap(
+    damage_masks,
+    panel_masks,
+    damage_boxes=None,
+    damage_classes=None,
+    img_shape=None,
+    image=None,
+    min_overlap: float = 0.10,
+):
+    """Assign damage instances to vehicle panels via pixel mask overlap S(i, k) with spatial fallback."""
+    from src.component.panel_segmenter import assign_damage_to_panels
+
+    identifier = VehicleComponentIdentifier()
+
+    def _fallback(box_xyxy, dmg_cls, shape_hw):
+        h, w = shape_hw
+        x1, y1, x2, y2 = [float(v) for v in box_xyxy]
+        norm_box = (
+            max(min(((x1 + x2) / 2.0) / max(w, 1), 1.0), 0.0),
+            max(min(((y1 + y2) / 2.0) / max(h, 1), 1.0), 0.0),
+            max(min((x2 - x1) / max(w, 1), 1.0), 1e-3),
+            max(min((y2 - y1) / max(h, 1), 1.0), 1e-3),
+        )
+        return identifier.identify_component(
+            damage_class=dmg_cls,
+            norm_bbox=norm_box,
+            detector_conf=0.85,
+            image=image,
+        )
+
+    assigned = assign_damage_to_panels(
+        damage_masks=damage_masks,
+        panel_masks=panel_masks,
+        damage_boxes=damage_boxes,
+        damage_classes=damage_classes,
+        img_shape=img_shape,
+        fallback_fn=_fallback if (damage_boxes is not None and img_shape is not None) else None,
+        min_overlap=min_overlap,
+    )
+    for item in assigned:
+        comp = item["primary_component"]
+        item.setdefault("copart_sector", COMPONENT_TO_COPART_SECTOR.get(comp, "FRONT END"))
+        item.setdefault("cost_multiplier", COMPONENT_COST_WEIGHTS.get(comp, 1.0))
+    return assigned

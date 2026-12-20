@@ -1,0 +1,21 @@
+# Phase B Cloud GPU (Google Colab L4 / A100) dependencies
+# Note: Use ultralytics>=8.3.0 / 8.4+ for YOLO26-seg, YOLO11-seg, and RT-DETR-L
+torch>=2.3.0
+torchvision>=0.18.0
+ultralytics>=8.4.0
+pycocotools>=2.0.8
+ensemble-boxes>=1.0.9
+sahi>=0.11.20
+albumentations>=1.4.0
+ImageHash>=4.3.1
+catboost>=1.2.5
+scikit-learn>=1.4.0
+pandas>=2.1.0
+numpy>=1.26.0
+opencv-python>=4.9.0
+Pillow>=10.0.0
+pyyaml>=6.0
+matplotlib>=3.8.0
+scipy>=1.11.0
+tqdm>=4.66.0
+nbformat>=5.10.0
