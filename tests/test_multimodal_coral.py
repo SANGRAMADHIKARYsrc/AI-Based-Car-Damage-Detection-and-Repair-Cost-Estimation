@@ -66,3 +66,32 @@ def test_multimodal_coral_fuses_visual_and_mask_tabular_features():
     assert float(loss.item()) > 0.0
     preds = coral_logits_to_class(logits)
     assert preds.shape == (4,)
+
+
+def test_severity_dataset_normalizes_windows_backslashes(tmp_path: Path):
+    import pandas as pd
+    from PIL import Image
+    from src.severity.dataset import SeverityDataset
+
+    sub = tmp_path / "data3a" / "minor"
+    sub.mkdir(parents=True)
+    Image.new("RGB", (64, 64), color=(90, 90, 90)).save(sub / "sample.jpg")
+
+    df = pd.DataFrame(
+        [
+            {
+                "relative_path": r"data3a\minor\sample.jpg",
+                "severity_class_id": 0,
+                "split_stratified": "train",
+            }
+        ]
+    )
+    ds = SeverityDataset(
+        df,
+        split="train",
+        transform=get_severity_transforms(img_size=384, is_train=False),
+        project_root=tmp_path,
+    )
+    img_t, lbl = ds[0]
+    assert img_t.shape == (3, 384, 384)
+    assert lbl == 0

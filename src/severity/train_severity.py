@@ -154,7 +154,15 @@ def train(args):
     use_randaugment = bool(getattr(args, "randaugment", False) or cfg["training"].get("use_randaugment", False))
     loss_type = args.loss
 
-    cfg = {**cfg, "model": {**cfg["model"], "backbone": backbone_name}}
+    cfg = {
+        **cfg,
+        "model": {**cfg["model"], "backbone": backbone_name},
+        "training": {
+            **cfg["training"],
+            "image_size": img_size,
+            "use_randaugment": use_randaugment,
+        },
+    }
 
     set_seed(seed)
     device = torch.device("cuda" if torch.cuda.is_available() and args.device != "cpu" else "cpu")

@@ -118,7 +118,7 @@ class SeverityDataset(Dataset):
 
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, int]:
         row = self.df.iloc[idx]
-        rel_path = str(row["relative_path"])
+        rel_path = str(row["relative_path"]).replace("\\", "/")
         full_path = (self.project_root / rel_path) if self.project_root else Path(rel_path)
 
         image = Image.open(full_path).convert("RGB")

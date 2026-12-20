@@ -65,7 +65,7 @@ def evaluate(args):
     ckpt = torch.load(model_path, map_location=device, weights_only=False)
     cfg = ckpt.get("config", {})
     backbone = cfg.get("model", {}).get("backbone", "resnet18")
-    img_size = cfg.get("training", {}).get("image_size", 224)
+    img_size = args.img_size or cfg.get("training", {}).get("image_size", 224)
     loss_type = ckpt.get("loss_type", "ce")
 
     model_cls = CoralSeverityClassifier if loss_type == "coral" else DamageSeverityClassifier
@@ -177,5 +177,6 @@ if __name__ == "__main__":
     parser.add_argument("--out-prefix", type=str, default="phase7")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--device", type=str, default="cuda")
+    parser.add_argument("--img-size", type=int, default=None)
     args = parser.parse_args()
     evaluate(args)
