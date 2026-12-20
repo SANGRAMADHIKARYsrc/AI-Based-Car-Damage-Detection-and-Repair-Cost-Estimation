@@ -1,4 +1,4 @@
-"""Generate and validate notebooks/phase_b_colab_master.ipynb for Colab L4/A100 execution."""
+"""Generate and validate notebooks/phase_b_colab_master.ipynb for Colab T4/L4/A100 execution."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import List
 import nbformat as nbf
 
 REPO_URL = "https://github.com/SANGRAMADHIKARYsrc/AI-Based-Car-Damage-Detection-and-Repair-Cost-Estimation.git"
+MEDIA_BASE = "https://media.githubusercontent.com/media/SANGRAMADHIKARYsrc/AI-Based-Car-Damage-Detection-and-Repair-Cost-Estimation/main"
 
 
 def build_notebook(out_path: Path) -> Path:
@@ -19,9 +20,9 @@ def build_notebook(out_path: Path) -> Path:
             """# Phase B Cloud GPU Master Training & Evaluation Pipeline (CarDD + VeHIDE + CDDM + data3a)
 
 **Before Clicking "Run all":**
-1. In Colab menu, select **Runtime -> Change runtime type -> L4 GPU or A100 GPU** (do NOT run on CPU!).
+1. In Colab menu, select **Runtime -> Change runtime type -> L4 GPU or A100 GPU** (Tesla T4 also supported with auto batch scaling; do NOT run on CPU!).
 2. Mount Google Drive cleanly. `data3a` (`1,631` severity images) is already tracked in GitHub and runs immediately in **Workstream B2**.
-3. Place `CarDD_release/`, `VehiDE/`, and `CDDM/` under `MyDrive/VehicleDamagePhaseB/datasets/` (or upload `kaggle.json` into `MyDrive/VehicleDamagePhaseB/` to pull VehiDE automatically).
+3. Place `CarDD_release/`, `VehiDE/`, and `CDDM/` under `MyDrive/VehicleDamagePhaseB/datasets/` (or upload `kaggle.json` into `MyDrive/VehicleDamagePhaseB/`).
 
 **Publication Rules Enforced Automatically:**
 - **Strict Anti-Leakage:** Tune thresholds and fusion weights on `val` ONLY; evaluate `test` ONCE after freeze; verify SHA-256 + pHash uniqueness & CDDM `car_id` isolation.
@@ -33,43 +34,58 @@ def build_notebook(out_path: Path) -> Path:
 
     cells.append(
         nbf.v4.new_code_cell(
-            f"""# Session 0: Verify GPU Runtime, Mount Drive, Clone Repo + Pull Git LFS Checkpoints, Run Suite
-import shutil
+            f"""# Session 0: Verify GPU Runtime, Mount Drive, Clone Repo + Verified Git LFS Binary Pull, Run Suite
+import json, os, platform, shutil, subprocess, urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
 if shutil.which('nvidia-smi') is None:
     raise RuntimeError(
         'No GPU runtime detected! Go to Colab menu: Runtime -> Change runtime type -> '
-        'Hardware accelerator -> L4 GPU or A100 GPU, then Save & Re-run.'
+        'Hardware accelerator -> L4 GPU, A100 GPU, or T4 GPU, then Save & Re-run.'
     )
 
-!nvidia-smi
+subprocess.run(['nvidia-smi'], check=True)
 
 from google.colab import drive
-from datetime import datetime, timezone
-import json, os, platform, subprocess
-
 drive.mount('/content/drive')
 DRIVE_ROOT = '/content/drive/MyDrive/VehicleDamagePhaseB'
 for sub in ('datasets', 'raw', 'manifests', 'runs', 'checkpoints', 'reports'):
     os.makedirs(f'{{DRIVE_ROOT}}/{{sub}}', exist_ok=True)
 
+if shutil.which('git-lfs') is None:
+    subprocess.run(['apt-get', 'update', '-qq'], check=True)
+    subprocess.run(['apt-get', 'install', '-y', '-qq', 'git-lfs'], check=True)
+subprocess.run(['git', 'lfs', 'install'], check=True)
+
 REPO_URL = '{REPO_URL}'
-REPO_DIR = '/content/car-damage-ai'
-!apt-get install -qq git-lfs
-if not os.path.exists(REPO_DIR):
-    !git clone {{REPO_URL}} {{REPO_DIR}}
+REPO_DIR = Path('/content/car-damage-ai')
+if not REPO_DIR.exists():
+    subprocess.run(['git', 'clone', REPO_URL, str(REPO_DIR)], check=True)
 else:
-    !git -C {{REPO_DIR}} pull --ff-only
+    subprocess.run(['git', '-C', str(REPO_DIR), 'pull', '--ff-only'], check=True)
 
-!git -C {{REPO_DIR}} lfs install
-!git -C {{REPO_DIR}} lfs pull
-!git -C {{REPO_DIR}} lfs checkout
+os.chdir(REPO_DIR)
+subprocess.run(['git', 'lfs', 'pull'], check=False)
+subprocess.run(['git', 'lfs', 'checkout'], check=False)
 
-%cd {{REPO_DIR}}
-!pip install -q --upgrade-strategy only-if-needed -r requirements-colab.txt
+# Guarantee every Git LFS .pt checkpoint is a real binary rather than a ~130-byte text pointer
+MEDIA_BASE = '{MEDIA_BASE}'
+for pt_file in list(Path('models').rglob('*.pt')) + list(Path('.').glob('*.pt')) + list(Path('weights').glob('*.pt')):
+    if pt_file.exists() and pt_file.stat().st_size < 2048:
+        rel = pt_file.as_posix()
+        print(f'Fetching LFS binary via media endpoint: {{rel}}')
+        urllib.request.urlretrieve(f'{{MEDIA_BASE}}/{{rel}}', pt_file)
+
+subprocess.run(['pip', 'install', '-q', '--upgrade-strategy', 'only-if-needed', '-r', 'requirements-colab.txt'], check=True)
 
 import torch, ultralytics
 if not torch.cuda.is_available():
     raise RuntimeError('PyTorch CUDA is unavailable! Verify GPU runtime type and restart session.')
+
+vram_gb = round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 2)
+DET_BATCH = 16 if vram_gb >= 20.0 else 8
+SEV_BATCH = 32 if vram_gb >= 20.0 else 16
 
 git_sha = subprocess.check_output(['git', 'rev-parse', '--short', 'HEAD'], text=True).strip()
 env_info = {{
@@ -79,21 +95,23 @@ env_info = {{
     'torch': torch.__version__,
     'cuda_available': torch.cuda.is_available(),
     'gpu_name': torch.cuda.get_device_name(0),
-    'gpu_vram_gb': round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 2),
+    'gpu_vram_gb': vram_gb,
+    'det_batch': DET_BATCH,
+    'sev_batch': SEV_BATCH,
     'ultralytics': ultralytics.__version__,
 }}
 with open(f'{{DRIVE_ROOT}}/manifests/environment_{{git_sha}}.json', 'w') as f:
     json.dump(env_info, f, indent=2)
 print('[Session 0 Env]', json.dumps(env_info, indent=2))
 
-!pytest tests -q
+subprocess.run(['pytest', 'tests', '-q'], check=True)
 """
         )
     )
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Gate G0: Auto-Locate Drive Datasets -> Local SSD Copy, Optional Kaggle VehiDE Pull, CarDD Conversion & Audit
+            """# Gate G0: Auto-Locate Drive Datasets -> Local SSD Copy, CarDD Polygon Conversion, & Duplicate Audit
 from pathlib import Path
 import json, os, shutil, yaml
 from src.utils.prepare_cardd_seg import CARDD_CLASSES, convert_cardd_coco_to_yolo_seg
@@ -132,7 +150,6 @@ if CARDD_DRIVE is not None:
 else:
     print(f'CarDD not yet found in Drive. Place CarDD_release under {DRIVE_ROOT}/datasets/CarDD_release')
 
-# Locate annotations/images inside CarDD_release (or CarDD_COCO subdir)
 cardd_coco_dir = None
 for sub in [CARDD_ROOT, CARDD_ROOT / 'CarDD_COCO']:
     if (sub / 'annotations/instances_train2017.json').exists():
@@ -174,7 +191,7 @@ if cardd_coco_dir is not None:
         dups = find_cross_split_duplicates(manifest, phash_max_dist=4)
         print('[G0 Duplicate Check]', {'exact': dups['num_exact_dups'], 'near_phash': dups['num_near_dups']})
 else:
-    print('CarDD COCO annotations not found locally yet; Workstream B2 (data3a severity) remains runnable immediately.')
+    print('CarDD COCO annotations not found locally yet; Workstream B2 (data3a severity) runs immediately.')
 """
         )
     )
@@ -198,7 +215,7 @@ if CARDD_SEG_YAML.exists():
         run_name='yolo26m_seg_p2_1024',
         imgsz=1024,
         epochs=120,
-        batch=16,
+        batch=DET_BATCH,
         seed=42,
     )
     res_y11 = train_cloud_detector(
@@ -210,7 +227,7 @@ if CARDD_SEG_YAML.exists():
         run_name='yolo11m_seg_p2_1024',
         imgsz=1024,
         epochs=120,
-        batch=16,
+        batch=DET_BATCH,
         seed=42,
     )
     res_rtdetr = train_cloud_detector(
@@ -220,7 +237,7 @@ if CARDD_SEG_YAML.exists():
         run_name='rtdetr_l_1024',
         imgsz=1024,
         epochs=100,
-        batch=16,
+        batch=DET_BATCH,
         seed=42,
         use_albumentations=False,
     )
@@ -313,13 +330,15 @@ print('Run compare_detector_vs_verified_e2e() on CarDD val predicted crops -> ke
     cells.append(
         nbf.v4.new_code_cell(
             """# Workstream B2 (Gate G4): 384px ConvNeXt-Small & Swin-T CORAL on data3a (Runs Immediately!)
-!python src/severity/train_severity.py --backbone convnext_small --loss coral --img-size 384 --randaugment --epochs 40 --batch-size 32 --out-dir {DRIVE_ROOT}/checkpoints/severity_convnext_small_384
-!python src/severity/evaluate_severity.py --weights {DRIVE_ROOT}/checkpoints/severity_convnext_small_384/best_ordinal_model.pt --split test --out-prefix phase_b_convnext_small_384 --img-size 384
-
-!python src/severity/train_severity.py --backbone swin_t --loss coral --img-size 384 --randaugment --epochs 40 --batch-size 32 --out-dir {DRIVE_ROOT}/checkpoints/severity_swin_t_384
-!python src/severity/evaluate_severity.py --weights {DRIVE_ROOT}/checkpoints/severity_swin_t_384/best_ordinal_model.pt --split test --out-prefix phase_b_swin_t_384 --img-size 384
-
 import shutil
+from pathlib import Path
+
+!python src/severity/train_severity.py --backbone convnext_small --loss coral --img-size 384 --randaugment --epochs 40 --batch-size {SEV_BATCH} --out-dir {DRIVE_ROOT}/checkpoints/severity_convnext_small_384
+!python src/severity/evaluate_severity.py --weights {DRIVE_ROOT}/checkpoints/severity_convnext_small_384/best_ordinal_model.pt --split test --out-prefix phase_b_convnext_small_384 --img-size 384 --batch-size {SEV_BATCH}
+
+!python src/severity/train_severity.py --backbone swin_t --loss coral --img-size 384 --randaugment --epochs 40 --batch-size {SEV_BATCH} --out-dir {DRIVE_ROOT}/checkpoints/severity_swin_t_384
+!python src/severity/evaluate_severity.py --weights {DRIVE_ROOT}/checkpoints/severity_swin_t_384/best_ordinal_model.pt --split test --out-prefix phase_b_swin_t_384 --img-size 384 --batch-size {SEV_BATCH}
+
 for rep_name in ('phase_b_convnext_small_384_severity_report_test.json', 'phase_b_swin_t_384_severity_report_test.json'):
     src_rep = Path('evaluation/severity') / rep_name
     if src_rep.exists():

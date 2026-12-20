@@ -26,7 +26,7 @@ def test_phase_b_backbones_and_384_randaugment_transforms():
             num_classes=3,
             pretrained=False,
         )
-        x = torch.randn(2, 3, 224, 224)
+        x = torch.randn(2, 3, 384 if backbone in {"convnext_small", "swin_t"} else 224, 384 if backbone in {"convnext_small", "swin_t"} else 224)
         logits = model(x)
         assert logits.shape == (2, 2)
         probs = coral_logits_to_probs(logits)
