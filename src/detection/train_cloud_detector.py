@@ -5,12 +5,17 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 import albumentations as A
 import numpy as np
 from pycocotools import mask as mask_util
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 VALID_SCALES = {"n", "s", "m", "l", "x"}
 

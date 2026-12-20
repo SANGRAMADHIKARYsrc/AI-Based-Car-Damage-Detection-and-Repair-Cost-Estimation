@@ -362,6 +362,18 @@ print('MultimodalCoralSeverity instantiated cleanly:', type(mm_model).__name__)
 
     cells.append(
         nbf.v4.new_code_cell(
+            """# Workstream B2-Fast (~15s): Evaluate Already-Saved Drive Checkpoints with TTA & Ensemble (No Retrain!)
+!python src/severity/eval_ensemble.py --tta --batch-size {SEV_BATCH} --weights \\
+  {DRIVE_ROOT}/checkpoints/severity_convnext_small_384_tuned/best_ordinal_model.pt \\
+  {DRIVE_ROOT}/checkpoints/severity_effnetv2_s_384_tuned/best_ordinal_model.pt \\
+  {DRIVE_ROOT}/checkpoints/severity_swin_t_384_tuned/best_ordinal_model.pt \\
+  --out-json {DRIVE_ROOT}/reports/phase_b_severity_ensemble_test.json
+"""
+        )
+    )
+
+    cells.append(
+        nbf.v4.new_code_cell(
             """# Workstream A3: Full VeHIDE 2,324-Image Cross-Dataset Evaluation (Excluding mat_bo_phan)
 from pathlib import Path
 import json

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Sequence, Tuple
 
@@ -12,7 +13,15 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from src.severity.dataset import SeverityDataset, get_severity_transforms
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.severity.dataset import (
+    SeverityDataset,
+    get_severity_transforms,
+    prepare_stratified_severity_splits,
+)
 from src.severity.model import DamageSeverityClassifier
 from src.severity.ordinal import (
     CoralSeverityClassifier,
@@ -160,7 +169,14 @@ def main() -> None:
     import pandas as pd
 
     project_root = Path(__file__).resolve().parents[2]
-    strat_df = pd.read_csv(project_root / "data" / "processed" / "severity_metadata_stratified.csv")
+    strat_csv = project_root / "data" / "processed" / "severity_metadata_stratified.csv"
+    if strat_csv.exists():
+        strat_df = pd.read_csv(strat_csv)
+    else:
+        strat_df = prepare_stratified_severity_splits(
+            project_root / "data" / "processed" / "severity_metadata.csv",
+            seed=42,
+        )
     device = torch.device("cuda" if torch.cuda.is_available() and args.device != "cpu" else "cpu")
 
     val_probs_list: List[np.ndarray] = []

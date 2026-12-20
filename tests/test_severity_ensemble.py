@@ -37,3 +37,16 @@ def test_tune_ensemble_weights_strictly_selects_better_model_on_val():
     blended = combine_weighted_probs([p_a, p_b], weights)
     assert blended.shape == p_a.shape
     assert np.allclose(blended.sum(axis=-1), 1.0, atol=1e-5)
+
+
+def test_eval_ensemble_cli_runs_without_pythonpath():
+    import subprocess
+
+    proc = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "src" / "severity" / "eval_ensemble.py"), "--help"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0
+    assert "--weights" in proc.stdout
