@@ -23,7 +23,7 @@ from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_sc
 import torch
 import torch.nn as nn
 from torch.optim import AdamW
-from torch.optim.lr_scheduler import CosineAnnealingLR
+from torch.optim.lr_scheduler import CosineAnnealingLR, LinearLR, SequentialLR
 from torch.utils.data import DataLoader
 import yaml
 
@@ -53,6 +53,57 @@ def set_seed(seed: int = 42):
         torch.backends.cudnn.deterministic = True
 
 
+HEAVY_MODERN_BACKBONES = {"convnext_tiny", "convnext_small", "swin_t", "efficientnet_v2_s"}
+
+
+def build_optimizer_param_groups(
+    model: nn.Module,
+    lr: float,
+    backbone_lr_mult: float = 1.0,
+    weight_decay: float = 1e-4,
+):
+    """Separate pretrained backbone weights from head parameters for stable fine-tuning."""
+    backbone_params = []
+    head_params = []
+    for name, param in model.named_parameters():
+        if not param.requires_grad:
+            continue
+        if name.startswith("backbone."):
+            backbone_params.append(param)
+        else:
+            head_params.append(param)
+
+    if not backbone_params:
+        return [{"params": head_params, "lr": lr, "weight_decay": weight_decay}]
+    return [
+        {"params": backbone_params, "lr": lr * backbone_lr_mult, "weight_decay": weight_decay},
+        {"params": head_params, "lr": lr, "weight_decay": weight_decay},
+    ]
+
+
+def build_warmup_cosine_scheduler(
+    optimizer,
+    total_epochs: int,
+    warmup_epochs: int = 0,
+    base_lr: float = 1e-4,
+):
+    """Chain linear warmup into cosine decay when warmup_epochs > 0."""
+    if warmup_epochs > 0 and total_epochs > warmup_epochs:
+        warmup = LinearLR(
+            optimizer,
+            start_factor=0.1,
+            end_factor=1.0,
+            total_iters=warmup_epochs,
+        )
+        cosine = CosineAnnealingLR(
+            optimizer,
+            T_max=total_epochs - warmup_epochs,
+            eta_min=base_lr * 0.01,
+        )
+        return SequentialLR(optimizer, schedulers=[warmup, cosine], milestones=[warmup_epochs])
+    return CosineAnnealingLR(optimizer, T_max=max(total_epochs, 1), eta_min=base_lr * 0.01)
+
+
 def train_one_epoch(model, loader, criterion, optimizer, scaler, device, loss_type: str = "ce"):
     model.train()
     running_loss = 0.0
@@ -68,6 +119,8 @@ def train_one_epoch(model, loader, criterion, optimizer, scaler, device, loss_ty
             loss = criterion(logits, targets)
 
         scaler.scale(loss).backward()
+        scaler.unscale_(optimizer)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
         scaler.step(optimizer)
         scaler.update()
 
@@ -149,9 +202,25 @@ def train(args):
     lr = args.lr or cfg["training"]["learning_rate"]
     backbone_name = args.backbone or cfg["model"].get("backbone", "resnet18")
     seed = args.seed if args.seed is not None else cfg["training"].get("random_seed", 42)
-    patience = cfg["training"].get("patience", 8)
+    patience = getattr(args, "patience", None) or cfg["training"].get("patience", 10 if backbone_name in HEAVY_MODERN_BACKBONES else 8)
     img_size = args.img_size or cfg["training"].get("image_size", 224)
     use_randaugment = bool(getattr(args, "randaugment", False) or cfg["training"].get("use_randaugment", False))
+    backbone_lr_mult = (
+        args.backbone_lr_mult
+        if getattr(args, "backbone_lr_mult", None) is not None
+        else (0.2 if backbone_name in HEAVY_MODERN_BACKBONES else 1.0)
+    )
+    weight_decay = (
+        args.weight_decay
+        if getattr(args, "weight_decay", None) is not None
+        else (0.02 if backbone_name in HEAVY_MODERN_BACKBONES else cfg["training"].get("weight_decay", 1e-4))
+    )
+    warmup_epochs = (
+        args.warmup_epochs
+        if getattr(args, "warmup_epochs", None) is not None
+        else (3 if backbone_name in HEAVY_MODERN_BACKBONES else 0)
+    )
+    num_workers = int(getattr(args, "num_workers", 0) or 0)
     loss_type = args.loss
 
     cfg = {
@@ -161,6 +230,9 @@ def train(args):
             **cfg["training"],
             "image_size": img_size,
             "use_randaugment": use_randaugment,
+            "backbone_lr_mult": backbone_lr_mult,
+            "weight_decay": weight_decay,
+            "warmup_epochs": warmup_epochs,
         },
     }
 
@@ -185,8 +257,8 @@ def train(args):
     print(f"[Phase 7] Split: Train={len(train_ds)}, Val={len(val_ds)}, Test={len(stratified_df[stratified_df['split_stratified']=='test'])}", flush=True)
     print(f"  Train classes: {train_ds.get_class_counts()}", flush=True)
 
-    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=0, pin_memory=True if device.type == "cuda" else False)
-    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=0, pin_memory=True if device.type == "cuda" else False)
+    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=num_workers, pin_memory=True if device.type == "cuda" else False)
+    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=True if device.type == "cuda" else False)
 
     # 2. Model & Optimization
     model_cls = CoralSeverityClassifier if loss_type == "coral" else DamageSeverityClassifier
@@ -200,8 +272,19 @@ def train(args):
 
     label_smooth = cfg["training"].get("label_smoothing", 0.05)
     criterion = coral_loss if loss_type == "coral" else nn.CrossEntropyLoss(label_smoothing=label_smooth)
-    optimizer = AdamW(model.parameters(), lr=lr, weight_decay=cfg["training"].get("weight_decay", 1e-4))
-    scheduler = CosineAnnealingLR(optimizer, T_max=epochs, eta_min=lr * 0.01)
+    param_groups = build_optimizer_param_groups(
+        model,
+        lr=lr,
+        backbone_lr_mult=backbone_lr_mult,
+        weight_decay=weight_decay,
+    )
+    optimizer = AdamW(param_groups)
+    scheduler = build_warmup_cosine_scheduler(
+        optimizer,
+        total_epochs=epochs,
+        warmup_epochs=warmup_epochs,
+        base_lr=lr,
+    )
     scaler = torch.amp.GradScaler("cuda" if device.type == "cuda" else "cpu")
 
     default_dir = "phase7_ordinal_model" if loss_type == "coral" else "phase7_severity_model"
@@ -230,7 +313,7 @@ def train(args):
         current_f1 = v_res["macro_f1"]
         current_acc = v_res["accuracy"]
         current_qwk = v_res["qwk"]
-        select_metric = current_qwk if loss_type == "coral" else current_f1
+        select_metric = (0.5 * current_qwk + 0.5 * current_f1) if loss_type == "coral" else current_f1
 
         history.append({
             "epoch": epoch,
@@ -319,5 +402,10 @@ if __name__ == "__main__":
     parser.add_argument("--device", type=str, default="cuda")
     parser.add_argument("--img-size", type=int, default=None)
     parser.add_argument("--randaugment", action="store_true")
+    parser.add_argument("--backbone-lr-mult", type=float, default=None)
+    parser.add_argument("--weight-decay", type=float, default=None)
+    parser.add_argument("--warmup-epochs", type=int, default=None)
+    parser.add_argument("--patience", type=int, default=None)
+    parser.add_argument("--num-workers", type=int, default=0)
     args = parser.parse_args()
     train(args)

@@ -329,17 +329,26 @@ print('Run compare_detector_vs_verified_e2e() on CarDD val predicted crops -> ke
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Workstream B2 (Gate G4): 384px ConvNeXt-Small & Swin-T CORAL on data3a (Runs Immediately!)
+            """# Workstream B2 (Gate G4): Tuned 384px ConvNeXt-Small, Swin-T & EfficientNetV2-S CORAL + TTA & Ensemble
 import shutil
 from pathlib import Path
 
-!python src/severity/train_severity.py --backbone convnext_small --loss coral --img-size 384 --randaugment --epochs 40 --batch-size {SEV_BATCH} --out-dir {DRIVE_ROOT}/checkpoints/severity_convnext_small_384
-!python src/severity/evaluate_severity.py --weights {DRIVE_ROOT}/checkpoints/severity_convnext_small_384/best_ordinal_model.pt --split test --out-prefix phase_b_convnext_small_384 --img-size 384 --batch-size {SEV_BATCH}
+!python src/severity/train_severity.py --backbone convnext_small --loss coral --img-size 384 --lr 2e-4 --backbone-lr-mult 0.2 --weight-decay 0.02 --warmup-epochs 3 --patience 10 --randaugment --num-workers 2 --epochs 40 --batch-size {SEV_BATCH} --out-dir {DRIVE_ROOT}/checkpoints/severity_convnext_small_384_tuned
+!python src/severity/evaluate_severity.py --weights {DRIVE_ROOT}/checkpoints/severity_convnext_small_384_tuned/best_ordinal_model.pt --split test --out-prefix phase_b_convnext_small_384_tuned --img-size 384 --batch-size {SEV_BATCH}
 
-!python src/severity/train_severity.py --backbone swin_t --loss coral --img-size 384 --randaugment --epochs 40 --batch-size {SEV_BATCH} --out-dir {DRIVE_ROOT}/checkpoints/severity_swin_t_384
-!python src/severity/evaluate_severity.py --weights {DRIVE_ROOT}/checkpoints/severity_swin_t_384/best_ordinal_model.pt --split test --out-prefix phase_b_swin_t_384 --img-size 384 --batch-size {SEV_BATCH}
+!python src/severity/train_severity.py --backbone swin_t --loss coral --img-size 384 --lr 1.5e-4 --backbone-lr-mult 0.2 --weight-decay 0.02 --warmup-epochs 3 --patience 10 --randaugment --num-workers 2 --epochs 40 --batch-size {SEV_BATCH} --out-dir {DRIVE_ROOT}/checkpoints/severity_swin_t_384_tuned
+!python src/severity/evaluate_severity.py --weights {DRIVE_ROOT}/checkpoints/severity_swin_t_384_tuned/best_ordinal_model.pt --split test --out-prefix phase_b_swin_t_384_tuned --img-size 384 --batch-size {SEV_BATCH}
 
-for rep_name in ('phase_b_convnext_small_384_severity_report_test.json', 'phase_b_swin_t_384_severity_report_test.json'):
+!python src/severity/train_severity.py --backbone efficientnet_v2_s --loss coral --img-size 384 --lr 2e-4 --backbone-lr-mult 0.25 --weight-decay 0.01 --warmup-epochs 3 --patience 10 --randaugment --num-workers 2 --epochs 40 --batch-size {SEV_BATCH} --out-dir {DRIVE_ROOT}/checkpoints/severity_effnetv2_s_384_tuned
+!python src/severity/evaluate_severity.py --weights {DRIVE_ROOT}/checkpoints/severity_effnetv2_s_384_tuned/best_ordinal_model.pt --split test --out-prefix phase_b_effnetv2_s_384_tuned --img-size 384 --batch-size {SEV_BATCH}
+
+!python src/severity/eval_ensemble.py --tta --batch-size {SEV_BATCH} --weights {DRIVE_ROOT}/checkpoints/severity_convnext_small_384_tuned/best_ordinal_model.pt {DRIVE_ROOT}/checkpoints/severity_swin_t_384_tuned/best_ordinal_model.pt {DRIVE_ROOT}/checkpoints/severity_effnetv2_s_384_tuned/best_ordinal_model.pt --out-json {DRIVE_ROOT}/reports/phase_b_severity_ensemble_test.json
+
+for rep_name in (
+    'phase_b_convnext_small_384_tuned_severity_report_test.json',
+    'phase_b_swin_t_384_tuned_severity_report_test.json',
+    'phase_b_effnetv2_s_384_tuned_severity_report_test.json',
+):
     src_rep = Path('evaluation/severity') / rep_name
     if src_rep.exists():
         shutil.copy2(src_rep, Path(f'{DRIVE_ROOT}/reports') / rep_name)

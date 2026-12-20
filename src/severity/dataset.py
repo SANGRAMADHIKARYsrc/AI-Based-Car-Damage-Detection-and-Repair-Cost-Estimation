@@ -36,9 +36,10 @@ def get_severity_transforms(
             T.RandomRotation(degrees=15),
         ]
         if use_randaugment:
-            ops.append(T.RandAugment(num_ops=2, magnitude=7))
+            ops.append(T.RandAugment(num_ops=2, magnitude=4))
+        else:
+            ops.append(T.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2))
         ops.extend([
-            T.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
         ])

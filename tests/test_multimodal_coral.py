@@ -95,3 +95,20 @@ def test_severity_dataset_normalizes_windows_backslashes(tmp_path: Path):
     img_t, lbl = ds[0]
     assert img_t.shape == (3, 384, 384)
     assert lbl == 0
+
+
+def test_differential_lr_param_groups_and_scheduler():
+    from src.severity.train_severity import build_optimizer_param_groups, build_warmup_cosine_scheduler
+
+    model = CoralSeverityClassifier(backbone_name="convnext_tiny", num_classes=3, pretrained=False)
+    groups = build_optimizer_param_groups(model, lr=2e-4, backbone_lr_mult=0.2, weight_decay=0.02)
+    assert len(groups) == 2
+    assert abs(groups[0]["lr"] - 4e-5) < 1e-9
+    assert abs(groups[1]["lr"] - 2e-4) < 1e-9
+    assert groups[0]["weight_decay"] == 0.02
+
+    opt = torch.optim.AdamW(groups)
+    sched = build_warmup_cosine_scheduler(opt, total_epochs=20, warmup_epochs=3, base_lr=2e-4)
+    opt.step()
+    sched.step()
+    assert opt.param_groups[1]["lr"] > 0.0
