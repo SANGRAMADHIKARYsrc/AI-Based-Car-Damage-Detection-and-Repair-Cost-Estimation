@@ -106,3 +106,26 @@ def test_manifest_and_cross_split_duplicate_detection(tmp_path: Path):
     assert manifest["total_images"] == 2
     dups = find_cross_split_duplicates(manifest)
     assert len(dups["exact_sha256_cross_split"]) == 1
+
+
+def test_link_images_for_yolo_split_keeps_labels_sibling_path(tmp_path: Path):
+    from ultralytics.data.utils import img2label_paths
+    from src.utils.prepare_cardd_seg import link_images_for_yolo_split
+
+    src_dir = tmp_path / "source_coco" / "train2017"
+    src_dir.mkdir(parents=True)
+    Image.new("RGB", (64, 64), color=(10, 20, 30)).save(src_dir / "000001.jpg")
+
+    split_root = tmp_path / "cardd_yolo_seg" / "train"
+    dst_images = split_root / "images"
+    dst_labels = split_root / "labels"
+    dst_labels.mkdir(parents=True)
+    (dst_labels / "000001.txt").write_text("0 0.1 0.1 0.9 0.1 0.9 0.9\n", encoding="utf-8")
+
+    count = link_images_for_yolo_split(src_dir, dst_images)
+    assert count == 1
+    assert not dst_images.is_symlink()
+    resolved_img = (dst_images / "000001.jpg").resolve()
+    assert resolved_img.parent == dst_images.resolve()
+    lbl_resolved = Path(img2label_paths([str(resolved_img)])[0])
+    assert lbl_resolved.exists()

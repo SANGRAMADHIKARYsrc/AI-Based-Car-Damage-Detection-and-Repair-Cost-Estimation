@@ -171,6 +171,32 @@ def convert_cardd_coco_to_yolo_seg(
     }
 
 
+def link_images_for_yolo_split(src_images_dir: Path, dst_images_dir: Path) -> int:
+    """Populate a real images/ directory via hardlinks (or copy fallback) so Ultralytics keeps sibling labels/."""
+    import os
+    import shutil
+
+    src_dir = Path(src_images_dir)
+    dst_dir = Path(dst_images_dir)
+    if dst_dir.is_symlink():
+        dst_dir.unlink()
+    dst_dir.mkdir(parents=True, exist_ok=True)
+
+    exts = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+    count = 0
+    for src_file in sorted(src_dir.iterdir()):
+        if not src_file.is_file() or src_file.suffix.lower() not in exts:
+            continue
+        dst_file = dst_dir / src_file.name
+        if not dst_file.exists():
+            try:
+                os.link(src_file, dst_file)
+            except OSError:
+                shutil.copy2(src_file, dst_file)
+        count += 1
+    return count
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Convert CarDD COCO polygons to YOLO-seg labels.")
     parser.add_argument("--coco-json", type=Path, required=True)

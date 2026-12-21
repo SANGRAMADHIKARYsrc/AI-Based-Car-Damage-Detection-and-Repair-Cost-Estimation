@@ -114,7 +114,7 @@ subprocess.run(['pytest', 'tests', '-q'], check=True)
 from pathlib import Path
 import json, os, shutil, yaml
 import kagglehub
-from src.utils.prepare_cardd_seg import CARDD_CLASSES, convert_cardd_coco_to_yolo_seg
+from src.utils.prepare_cardd_seg import CARDD_CLASSES, convert_cardd_coco_to_yolo_seg, link_images_for_yolo_split
 from src.utils.dataset_manifest import build_split_manifest, find_cross_split_duplicates
 
 drive_kaggle = Path(f'{DRIVE_ROOT}/kaggle.json')
@@ -159,10 +159,8 @@ if cardd_coco_dir is not None:
             lbl_out = split_root / 'labels'
             img_link = split_root / 'images'
             summary = convert_cardd_coco_to_yolo_seg(coco_json, img_dir, lbl_out)
-            img_link.parent.mkdir(parents=True, exist_ok=True)
-            if not img_link.exists():
-                os.symlink(img_dir, img_link)
-            print(f'[G0 CarDD-{split}]', summary)
+            linked = link_images_for_yolo_split(img_dir, img_link)
+            print(f'[G0 CarDD-{split}]', {**summary, 'linked_images': linked})
             assert summary['mean_raster_iou'] >= 0.98, f'Raster IoU below 0.98 on {split}'
 
     data_seg_cfg = {
@@ -208,23 +206,20 @@ CARDD_SEG_YAML = Path('/content/cardd_yolo_seg/data_seg.yaml')
 CKPT_DIR = Path(f'{DRIVE_ROOT}/checkpoints/detection')
 Y26_BEST = CKPT_DIR / 'yolo26m_seg_p2_1024/weights/best.pt'
 
-if not Y26_BEST.exists():
-    res_y26 = train_cloud_detector(
-        model_spec='configs/phase_b/yolo26_seg_p2.yaml',
-        scale='m',
-        pretrained='yolo26m-seg.pt',
-        data_yaml=CARDD_SEG_YAML,
-        project_dir=CKPT_DIR,
-        run_name='yolo26m_seg_p2_1024',
-        imgsz=1024,
-        epochs=DET_EPOCHS,
-        batch=DET_BATCH,
-        patience=20,
-        seed=42,
-    )
-    print('Trained YOLO26m-seg-P2:', res_y26)
-else:
-    print('Found existing checkpoint, skipping re-train:', Y26_BEST)
+res_y26 = train_cloud_detector(
+    model_spec='configs/phase_b/yolo26_seg_p2.yaml',
+    scale='m',
+    pretrained='yolo26m-seg.pt',
+    data_yaml=CARDD_SEG_YAML,
+    project_dir=CKPT_DIR,
+    run_name='yolo26m_seg_p2_1024',
+    imgsz=1024,
+    epochs=DET_EPOCHS,
+    batch=DET_BATCH,
+    patience=20,
+    seed=42,
+)
+print('YOLO26m-seg-P2 status:', res_y26)
 
 VAL_GT = cardd_coco_dir / 'annotations/instances_val2017.json'
 TEST_GT = cardd_coco_dir / 'annotations/instances_test2017.json'
@@ -248,34 +243,32 @@ from src.detection.train_cloud_detector import train_cloud_detector
 Y11_BEST = CKPT_DIR / 'yolo11m_seg_p2_1024/weights/best.pt'
 RTDETR_BEST = CKPT_DIR / 'rtdetr_l_1024/weights/best.pt'
 
-if not Y11_BEST.exists():
-    train_cloud_detector(
-        model_spec='configs/phase_b/yolo11_seg_p2.yaml',
-        scale='m',
-        pretrained='yolo11m-seg.pt',
-        data_yaml=CARDD_SEG_YAML,
-        project_dir=CKPT_DIR,
-        run_name='yolo11m_seg_p2_1024',
-        imgsz=1024,
-        epochs=DET_EPOCHS,
-        batch=DET_BATCH,
-        patience=20,
-        seed=42,
-    )
+train_cloud_detector(
+    model_spec='configs/phase_b/yolo11_seg_p2.yaml',
+    scale='m',
+    pretrained='yolo11m-seg.pt',
+    data_yaml=CARDD_SEG_YAML,
+    project_dir=CKPT_DIR,
+    run_name='yolo11m_seg_p2_1024',
+    imgsz=1024,
+    epochs=DET_EPOCHS,
+    batch=DET_BATCH,
+    patience=20,
+    seed=42,
+)
 
-if not RTDETR_BEST.exists():
-    train_cloud_detector(
-        model_spec='rtdetr-l.pt',
-        data_yaml=CARDD_SEG_YAML,
-        project_dir=CKPT_DIR,
-        run_name='rtdetr_l_1024',
-        imgsz=1024,
-        epochs=max(DET_EPOCHS - 20, 60),
-        batch=DET_BATCH,
-        patience=20,
-        seed=42,
-        use_albumentations=False,
-    )
+train_cloud_detector(
+    model_spec='rtdetr-l.pt',
+    data_yaml=CARDD_SEG_YAML,
+    project_dir=CKPT_DIR,
+    run_name='rtdetr_l_1024',
+    imgsz=1024,
+    epochs=max(DET_EPOCHS - 20, 60),
+    batch=DET_BATCH,
+    patience=20,
+    seed=42,
+    use_albumentations=False,
+)
 print('Secondary models ready:', {'yolo11m_seg_p2': Y11_BEST.exists(), 'rtdetr_l': RTDETR_BEST.exists()})
 """
         )

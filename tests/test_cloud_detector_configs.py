@@ -56,3 +56,15 @@ def test_scaled_yaml_and_phase_b_augmentations(tmp_path: Path):
     assert aug_res["image"].dtype == np.uint8
     assert len(aug_res["bboxes"]) == 1
     assert aug_res["category_ids"] == [1]
+
+
+def test_run_completion_marker_lifecycle(tmp_path: Path):
+    from src.detection.train_cloud_detector import is_run_complete, mark_run_complete
+
+    run_dir = tmp_path / "yolo26m_seg_p2_1024"
+    (run_dir / "weights").mkdir(parents=True)
+    (run_dir / "weights" / "best.pt").write_bytes(b"partial")
+    assert is_run_complete(run_dir) is False
+
+    mark_run_complete(run_dir)
+    assert is_run_complete(run_dir) is True

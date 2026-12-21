@@ -172,12 +172,45 @@ def train_cloud_detector(
     device: str | None = None,
     use_albumentations: bool = True,
 ) -> Dict[str, Any]:
-    """Train YOLO26-seg-P2, YOLO11-seg-P2, or RT-DETR-L on cloud GPU with reproducibility."""
+    """Train YOLO26-seg-P2, YOLO11-seg-P2, or RT-DETR-L on cloud GPU with resume & reproducibility."""
     from ultralytics import YOLO
+
+    run_dir = Path(project_dir) / run_name
+    if is_run_complete(run_dir):
+        print(f"Run already complete, skipping: {run_dir}")
+        return {
+            "save_dir": str(run_dir),
+            "model_spec": model_spec,
+            "pretrained": pretrained,
+            "status": "skipped_complete",
+        }
+
+    last_pt = run_dir / "weights" / "last.pt"
+    if last_pt.exists():
+        print(f"Resuming interrupted run from: {last_pt}")
+        try:
+            results = YOLO(str(last_pt)).train(resume=True, data=str(data_yaml))
+            mark_run_complete(run_dir)
+            return {
+                "save_dir": str(getattr(results, "save_dir", run_dir)),
+                "model_spec": str(last_pt),
+                "pretrained": pretrained,
+                "status": "resumed_complete",
+            }
+        except Exception as exc:
+            if "finished" in str(exc).lower() and (run_dir / "weights" / "best.pt").exists():
+                mark_run_complete(run_dir)
+                return {
+                    "save_dir": str(run_dir),
+                    "model_spec": str(last_pt),
+                    "pretrained": pretrained,
+                    "status": "already_finished",
+                }
+            print(f"Resume fallback to fresh start ({exc})")
 
     spec_path = Path(model_spec)
     if scale and spec_path.suffix == ".yaml" and spec_path.exists():
-        spec_path = build_scaled_model_yaml(spec_path, scale=scale, out_dir=Path(project_dir) / run_name)
+        spec_path = build_scaled_model_yaml(spec_path, scale=scale, out_dir=run_dir)
         model_spec = str(spec_path)
 
     model = YOLO(model_spec)
@@ -191,6 +224,7 @@ def train_cloud_detector(
         "batch": batch,
         "nbs": 64,
         "patience": patience,
+        "save_period": 10,
         "workers": 2,
         "project": str(project_dir),
         "name": run_name,
@@ -207,11 +241,27 @@ def train_cloud_detector(
         train_kwargs["augmentations"] = build_phase_b_augmentations(p=0.25)
 
     results = model.train(**train_kwargs)
+    mark_run_complete(run_dir)
     return {
-        "save_dir": str(getattr(results, "save_dir", Path(project_dir) / run_name)),
+        "save_dir": str(getattr(results, "save_dir", run_dir)),
         "model_spec": model_spec,
         "pretrained": pretrained,
+        "status": "trained_complete",
     }
+
+
+def is_run_complete(run_dir: Path) -> bool:
+    """Return True only when training finished cleanly and best.pt exists."""
+    rdir = Path(run_dir)
+    return (rdir / ".training_complete").exists() and (rdir / "weights" / "best.pt").exists()
+
+
+def mark_run_complete(run_dir: Path) -> Path:
+    """Write completion marker once Ultralytics training exits cleanly."""
+    marker = Path(run_dir) / ".training_complete"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text("done\n", encoding="utf-8")
+    return marker
 
 
 def main() -> None:
