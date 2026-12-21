@@ -32,8 +32,8 @@ def build_notebook(out_path: Path) -> Path:
 
     cells.append(
         nbf.v4.new_code_cell(
-            f"""# Session 0: Verify GPU Runtime, Mount Drive, Clone Repo + Verified Git LFS Binary Pull, Run Suite
-import json, os, platform, shutil, subprocess, urllib.request
+            f"""# Session 0: Verify GPU Runtime, Mount Drive, Hard-Sync origin/main + LFS Binaries, Purge Stale Modules
+import importlib, json, os, platform, shutil, subprocess, sys, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -58,12 +58,23 @@ subprocess.run(['git', 'lfs', 'install'], check=True)
 
 REPO_URL = '{REPO_URL}'
 REPO_DIR = Path('/content/car-damage-ai')
-if not REPO_DIR.exists():
+if not (REPO_DIR / '.git').exists():
+    if REPO_DIR.exists():
+        shutil.rmtree(REPO_DIR)
     subprocess.run(['git', 'clone', REPO_URL, str(REPO_DIR)], check=True)
 else:
-    subprocess.run(['git', '-C', str(REPO_DIR), 'pull', '--ff-only'], check=True)
+    subprocess.run(['git', '-C', str(REPO_DIR), 'fetch', 'origin'], check=True)
+    subprocess.run(['git', '-C', str(REPO_DIR), 'reset', '--hard', 'origin/main'], check=True)
 
 os.chdir(REPO_DIR)
+if str(REPO_DIR) not in sys.path:
+    sys.path.insert(0, str(REPO_DIR))
+
+# Purge cached repo modules from sys.modules so updated files reload cleanly without kernel restart
+for mod_name in [m for m in list(sys.modules) if m == 'src' or m.startswith('src.')]:
+    sys.modules.pop(mod_name, None)
+importlib.invalidate_caches()
+
 subprocess.run(['git', 'lfs', 'pull'], check=False)
 subprocess.run(['git', 'lfs', 'checkout'], check=False)
 
@@ -112,9 +123,16 @@ subprocess.run(['pytest', 'tests', '-q'], check=True)
         nbf.v4.new_code_cell(
             """# Gate G0: Locate or Auto-Download CarDD + VehiDE via KaggleHub, Convert Polygons & Audit Leakage
 from pathlib import Path
-import json, os, shutil, yaml
+import importlib, json, os, shutil, sys, yaml
 import kagglehub
-from src.utils.prepare_cardd_seg import CARDD_CLASSES, convert_cardd_coco_to_yolo_seg, link_images_for_yolo_split
+
+if str(Path('/content/car-damage-ai')) not in sys.path:
+    sys.path.insert(0, '/content/car-damage-ai')
+import src.utils.prepare_cardd_seg as _prep_cardd
+importlib.reload(_prep_cardd)
+CARDD_CLASSES = _prep_cardd.CARDD_CLASSES
+convert_cardd_coco_to_yolo_seg = _prep_cardd.convert_cardd_coco_to_yolo_seg
+link_images_for_yolo_split = _prep_cardd.link_images_for_yolo_split
 from src.utils.dataset_manifest import build_split_manifest, find_cross_split_duplicates
 
 drive_kaggle = Path(f'{DRIVE_ROOT}/kaggle.json')
@@ -447,11 +465,15 @@ for rep_name in (
     cells.append(
         nbf.v4.new_code_cell(
             """# Workstream B2-Fast (~15s): Evaluate Already-Saved Drive Checkpoints with TTA & Ensemble (No Retrain!)
-!python src/severity/eval_ensemble.py --tta --batch-size {SEV_BATCH} --weights \\
-  {DRIVE_ROOT}/checkpoints/severity_convnext_small_384_tuned/best_ordinal_model.pt \\
-  {DRIVE_ROOT}/checkpoints/severity_effnetv2_s_384_tuned/best_ordinal_model.pt \\
-  {DRIVE_ROOT}/checkpoints/severity_swin_t_384_tuned/best_ordinal_model.pt \\
-  --out-json {DRIVE_ROOT}/reports/phase_b_severity_ensemble_test.json
+import subprocess, sys
+subprocess.run([
+    sys.executable, 'src/severity/eval_ensemble.py', '--tta', '--batch-size', str(SEV_BATCH),
+    '--weights',
+    f'{DRIVE_ROOT}/checkpoints/severity_convnext_small_384_tuned/best_ordinal_model.pt',
+    f'{DRIVE_ROOT}/checkpoints/severity_effnetv2_s_384_tuned/best_ordinal_model.pt',
+    f'{DRIVE_ROOT}/checkpoints/severity_swin_t_384_tuned/best_ordinal_model.pt',
+    '--out-json', f'{DRIVE_ROOT}/reports/phase_b_severity_ensemble_test.json',
+], check=True)
 """
         )
     )
