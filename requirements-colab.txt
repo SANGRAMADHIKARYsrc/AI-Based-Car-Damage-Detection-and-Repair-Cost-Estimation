@@ -19,3 +19,4 @@ matplotlib>=3.8.0
 scipy>=1.11.0
 tqdm>=4.66.0
 nbformat>=5.10.0
+kagglehub>=0.3.0

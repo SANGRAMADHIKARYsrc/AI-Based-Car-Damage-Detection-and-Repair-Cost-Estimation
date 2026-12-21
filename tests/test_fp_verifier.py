@@ -92,3 +92,54 @@ def test_e2e_kill_switch_gate_detects_improvement_vs_regression():
     assert res["verified"]["f1"] > res["detector_only"]["f1"]
     assert res["verified"]["clean_specificity"] == 1.0
     assert res["verifier_improves_e2e"] is True
+
+
+def test_predicted_crop_dataset_and_mini_train_step(tmp_path: Path):
+    from src.classification.train_fp_verifier import PredictedCropDataset, fit_fp_verifier_model
+
+    crops = [
+        {"crop_rgb": np.full((48, 48, 3), 80, dtype=np.uint8), "label": 0},
+        {"crop_rgb": np.full((48, 48, 3), 150, dtype=np.uint8), "label": 6},
+        {"crop_rgb": np.full((48, 48, 3), 200, dtype=np.uint8), "label": 1},
+        {"crop_rgb": np.full((48, 48, 3), 40, dtype=np.uint8), "label": 6},
+    ]
+    ds = PredictedCropDataset(crops, img_size=64, is_train=True)
+    x0, y0 = ds[0]
+    assert x0.shape == (4, 64, 64)
+    assert y0 == 0
+
+    ckpt_path = tmp_path / "verifier_best.pt"
+    summary = fit_fp_verifier_model(
+        train_samples=crops,
+        val_samples=crops,
+        backbone_name="resnet50",
+        img_size=64,
+        epochs=1,
+        batch_size=2,
+        pretrained=False,
+        out_ckpt=ckpt_path,
+        device="cpu",
+    )
+    assert ckpt_path.exists()
+    assert summary["epochs_trained"] == 1
+    assert "best_val_acc" in summary
+
+
+def test_load_coco_boxes_by_filename_converts_xywh_to_xyxy(tmp_path: Path):
+    import json
+    from src.classification.train_fp_verifier import load_coco_boxes_by_filename
+
+    gt = {
+        "images": [{"id": 10, "file_name": "a.jpg", "width": 200, "height": 200}],
+        "categories": [{"id": 1, "name": "dent"}, {"id": 2, "name": "scratch"}],
+        "annotations": [{"id": 1, "image_id": 10, "category_id": 2, "bbox": [10.0, 20.0, 40.0, 30.0]}],
+    }
+    preds = [{"image_id": 10, "category_id": 2, "bbox": [12.0, 22.0, 38.0, 28.0], "score": 0.77}]
+    gt_p = tmp_path / "gt.json"
+    pred_p = tmp_path / "pred.json"
+    gt_p.write_text(json.dumps(gt), encoding="utf-8")
+    pred_p.write_text(json.dumps(preds), encoding="utf-8")
+
+    gt_map, pred_map = load_coco_boxes_by_filename(gt_p, pred_p)
+    assert gt_map["a.jpg"] == [{"bbox_xyxy": [10.0, 20.0, 50.0, 50.0], "label": 1}]
+    assert pred_map["a.jpg"] == [{"bbox_xyxy": [12.0, 22.0, 50.0, 50.0], "label": 1, "score": 0.77}]

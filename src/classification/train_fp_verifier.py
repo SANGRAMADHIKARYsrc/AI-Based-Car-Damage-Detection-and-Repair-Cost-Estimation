@@ -323,6 +323,209 @@ def compare_detector_vs_verified_e2e(
     }
 
 
+class PredictedCropDataset(torch.utils.data.Dataset):
+    """Dataset of Stage-1 predicted damage & background-FP crops yielding 4-ch RGB+Sobel tensors."""
+
+    def __init__(
+        self,
+        samples: Sequence[Dict[str, Any]],
+        img_size: int = 224,
+        is_train: bool = False,
+    ) -> None:
+        self.samples = list(samples)
+        self.img_size = int(img_size)
+        self.is_train = bool(is_train)
+
+    def __len__(self) -> int:
+        return len(self.samples)
+
+    def __getitem__(self, idx: int) -> Tuple[torch.Tensor, int]:
+        sample = self.samples[idx]
+        crop = sample["crop_rgb"]
+        if self.is_train and torch.rand(1).item() < 0.5:
+            crop = np.ascontiguousarray(crop[:, ::-1])
+        tensor = make_4ch_sobel_tensor(crop, img_size=self.img_size)
+        return tensor, int(sample["label"])
+
+
+def fit_fp_verifier_model(
+    train_samples: Sequence[Dict[str, Any]],
+    val_samples: Sequence[Dict[str, Any]],
+    out_ckpt: Path,
+    backbone_name: str = "convnext_small",
+    img_size: int = 224,
+    epochs: int = 12,
+    batch_size: int = 32,
+    lr: float = 1e-4,
+    pretrained: bool = True,
+    device: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Train 7-class 4-channel SobelFPVerifier on predicted crops and save best val checkpoint."""
+    dev = torch.device(device if device else ("cuda" if torch.cuda.is_available() else "cpu"))
+    tr_ds = PredictedCropDataset(train_samples, img_size=img_size, is_train=True)
+    va_ds = PredictedCropDataset(val_samples, img_size=img_size, is_train=False)
+    tr_loader = torch.utils.data.DataLoader(tr_ds, batch_size=batch_size, shuffle=True, num_workers=0)
+    va_loader = torch.utils.data.DataLoader(va_ds, batch_size=batch_size, shuffle=False, num_workers=0)
+
+    counts = np.bincount([int(s["label"]) for s in train_samples], minlength=len(VERIFIER_CLASSES))
+    weights = np.where(counts > 0, 1.0 / np.sqrt(np.maximum(counts, 1)), 0.0)
+    if weights.sum() > 0:
+        weights = weights / weights.mean()
+    class_w = torch.tensor(weights, dtype=torch.float32, device=dev)
+
+    model = SobelFPVerifier(
+        backbone_name=backbone_name,
+        num_classes=len(VERIFIER_CLASSES),
+        in_channels=4,
+        pretrained=pretrained,
+    ).to(dev)
+    criterion = nn.CrossEntropyLoss(weight=class_w)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.02)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(epochs, 1), eta_min=lr * 0.05)
+    scaler = torch.amp.GradScaler("cuda" if dev.type == "cuda" else "cpu")
+
+    best_val_acc = -1.0
+    out_ckpt = Path(out_ckpt)
+    out_ckpt.parent.mkdir(parents=True, exist_ok=True)
+
+    for epoch in range(1, epochs + 1):
+        model.train()
+        for xb, yb in tr_loader:
+            xb, yb = xb.to(dev), yb.to(dev)
+            optimizer.zero_grad(set_to_none=True)
+            with torch.amp.autocast(device_type="cuda" if dev.type == "cuda" else "cpu"):
+                logits = model(xb)
+                loss = criterion(logits, yb)
+            scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+            scaler.step(optimizer)
+            scaler.update()
+        scheduler.step()
+
+        model.eval()
+        correct = 0
+        total = 0
+        with torch.no_grad():
+            for xb, yb in va_loader:
+                xb, yb = xb.to(dev), yb.to(dev)
+                preds = torch.argmax(model(xb), dim=1)
+                correct += int((preds == yb).sum().item())
+                total += int(yb.numel())
+        val_acc = float(correct / max(total, 1))
+        if val_acc >= best_val_acc:
+            best_val_acc = val_acc
+            torch.save(
+                {
+                    "model_state_dict": model.state_dict(),
+                    "backbone_name": backbone_name,
+                    "img_size": img_size,
+                    "val_acc": best_val_acc,
+                    "classes": VERIFIER_CLASSES,
+                },
+                out_ckpt,
+            )
+
+    return {"epochs_trained": epochs, "best_val_acc": best_val_acc, "ckpt_path": str(out_ckpt)}
+
+
+@torch.no_grad()
+def predict_crop_probs_by_image(
+    ckpt_path: Path,
+    images_dir: Path,
+    det_preds_by_image: Dict[str, List[Dict[str, Any]]],
+    padding_ratio: float = 0.15,
+    batch_size: int = 32,
+    device: Optional[str] = None,
+) -> Dict[str, List[List[float]]]:
+    """Run SobelFPVerifier on predicted crops for each image and return 7-class probability vectors."""
+    dev = torch.device(device if device else ("cuda" if torch.cuda.is_available() else "cpu"))
+    ckpt = torch.load(Path(ckpt_path), map_location=dev, weights_only=False)
+    model = SobelFPVerifier(
+        backbone_name=ckpt.get("backbone_name", "convnext_small"),
+        num_classes=len(VERIFIER_CLASSES),
+        in_channels=4,
+        pretrained=False,
+    ).to(dev)
+    model.load_state_dict(ckpt["model_state_dict"])
+    model.eval()
+    img_size = int(ckpt.get("img_size", 224))
+
+    tensors: List[torch.Tensor] = []
+    index_map: List[Tuple[str, int]] = []
+    out_probs: Dict[str, List[List[float]]] = {
+        img_name: [[1.0 / len(VERIFIER_CLASSES)] * len(VERIFIER_CLASSES) for _ in preds]
+        for img_name, preds in det_preds_by_image.items()
+    }
+
+    for img_name, preds in det_preds_by_image.items():
+        if not preds:
+            continue
+        img_p = Path(images_dir) / img_name
+        if not img_p.exists():
+            continue
+        bgr = cv2.imread(str(img_p))
+        if bgr is None:
+            continue
+        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        for idx, pred in enumerate(preds):
+            crop = _crop_with_padding(rgb, pred["bbox_xyxy"], padding_ratio=padding_ratio)
+            if crop is not None:
+                tensors.append(make_4ch_sobel_tensor(crop, img_size=img_size))
+                index_map.append((img_name, idx))
+
+    if tensors:
+        probs_all: List[np.ndarray] = []
+        for start in range(0, len(tensors), batch_size):
+            batch_t = torch.stack(tensors[start : start + batch_size]).to(dev)
+            logits = model(batch_t)
+            probs_all.append(torch.softmax(logits, dim=-1).cpu().numpy())
+        merged = np.concatenate(probs_all, axis=0)
+        for (img_name, pred_idx), p_vec in zip(index_map, merged):
+            out_probs[img_name][pred_idx] = [float(v) for v in p_vec]
+
+    return out_probs
+
+
+def load_coco_boxes_by_filename(
+    coco_gt_json: Path,
+    coco_preds_json: Optional[Path] = None,
+    min_score: float = 0.0,
+) -> Tuple[Dict[str, List[Dict[str, Any]]], Dict[str, List[Dict[str, Any]]]]:
+    """Load COCO GT annotations and optional predictions keyed by image filename as xyxy 0-indexed boxes."""
+    gt_data = json.loads(Path(coco_gt_json).read_text(encoding="utf-8"))
+    cats = sorted(gt_data.get("categories", []), key=lambda c: int(c["id"]))
+    cat_id_to_0idx = {int(c["id"]): idx for idx, c in enumerate(cats)}
+    id_to_name = {int(img["id"]): str(img["file_name"]) for img in gt_data.get("images", [])}
+
+    gt_by_image: Dict[str, List[Dict[str, Any]]] = {name: [] for name in id_to_name.values()}
+    for ann in gt_data.get("annotations", []):
+        img_name = id_to_name.get(int(ann["image_id"]))
+        if not img_name:
+            continue
+        x, y, w, h = [float(v) for v in ann["bbox"]]
+        cls_0 = cat_id_to_0idx.get(int(ann["category_id"]), int(ann["category_id"]) - 1)
+        gt_by_image[img_name].append({"bbox_xyxy": [x, y, x + w, y + h], "label": cls_0})
+
+    preds_by_image: Dict[str, List[Dict[str, Any]]] = {name: [] for name in id_to_name.values()}
+    if coco_preds_json is not None and Path(coco_preds_json).exists():
+        raw_preds = json.loads(Path(coco_preds_json).read_text(encoding="utf-8"))
+        for pred in raw_preds:
+            score = float(pred.get("score", 0.0))
+            if score < min_score:
+                continue
+            img_name = id_to_name.get(int(pred["image_id"]))
+            if not img_name:
+                continue
+            x, y, w, h = [float(v) for v in pred["bbox"]]
+            cls_0 = cat_id_to_0idx.get(int(pred["category_id"]), int(pred["category_id"]) - 1)
+            preds_by_image[img_name].append(
+                {"bbox_xyxy": [x, y, x + w, y + h], "label": cls_0, "score": score}
+            )
+
+    return gt_by_image, preds_by_image
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Smoke-test or run 7-class Sobel FP verifier check.")
     parser.add_argument("--backbone", default="convnext_tiny", choices=sorted(SUPPORTED_VERIFIER_BACKBONES))

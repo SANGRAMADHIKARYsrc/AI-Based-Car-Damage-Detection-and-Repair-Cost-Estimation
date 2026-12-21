@@ -19,15 +19,13 @@ def build_notebook(out_path: Path) -> Path:
         nbf.v4.new_markdown_cell(
             """# Phase B Cloud GPU Master Training & Evaluation Pipeline (CarDD + VeHIDE + CDDM + data3a)
 
-**Before Clicking "Run all":**
-1. In Colab menu, select **Runtime -> Change runtime type -> L4 GPU or A100 GPU** (Tesla T4 also supported with auto batch scaling; do NOT run on CPU!).
-2. Mount Google Drive cleanly. `data3a` (`1,631` severity images) is already tracked in GitHub and runs immediately in **Workstream B2**.
-3. Place `CarDD_release/`, `VehiDE/`, and `CDDM/` under `MyDrive/VehicleDamagePhaseB/datasets/` (or upload `kaggle.json` into `MyDrive/VehicleDamagePhaseB/`).
-
-**Publication Rules Enforced Automatically:**
-- **Strict Anti-Leakage:** Tune thresholds and fusion weights on `val` ONLY; evaluate `test` ONCE after freeze; verify SHA-256 + pHash uniqueness & CDDM `car_id` isolation.
-- **Single-Model vs Ensemble Separation:** `YOLO26m-seg-P2`, `YOLO11m-seg-P2`, and `RT-DETR-L` are scored individually before any `SAHI + WBF` ensemble.
-- **Stage-2 Kill Switch:** Keep the 7-class RGB+Sobel FP verifier ONLY if it improves BOTH E2E F1 and Clean-Car Specificity over detector-only on `val`.
+**Key Capabilities & Auto-Setup:**
+1. **Before Running:** Set **Runtime -> Change runtime type -> L4 GPU or A100 GPU** (Tesla T4 also works cleanly via automatic `batch=4, nbs=64` gradient accumulation).
+2. **Automatic Public Dataset Download (`kagglehub`):** If `CarDD_release` or `VehiDE` is not already in `MyDrive/VehicleDamagePhaseB/datasets/`, Gate G0 automatically downloads `nasimetemadi/car-damage-detection` (`CarDD_COCO` polygons + images) and `hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection` onto Colab's fast local SSD!
+3. **Publication Rules Enforced Automatically:**
+   - **Strict Anti-Leakage:** Tune thresholds and fusion weights on `val` ONLY; evaluate `test` ONCE after freeze; verify SHA-256 + pHash uniqueness & CDDM `car_id` isolation.
+   - **Single-Model vs Ensemble Separation:** `YOLO26m-seg-P2`, `YOLO11m-seg-P2`, and `RT-DETR-L` are scored individually before any `SAHI + WBF` ensemble.
+   - **Stage-2 Kill Switch:** Keep the 7-class RGB+Sobel FP verifier ONLY if it improves BOTH E2E F1 and Clean-Car Specificity over detector-only on `val`.
 """
         )
     )
@@ -69,7 +67,6 @@ os.chdir(REPO_DIR)
 subprocess.run(['git', 'lfs', 'pull'], check=False)
 subprocess.run(['git', 'lfs', 'checkout'], check=False)
 
-# Guarantee every Git LFS .pt checkpoint is a real binary rather than a ~130-byte text pointer
 MEDIA_BASE = '{MEDIA_BASE}'
 for pt_file in list(Path('models').rglob('*.pt')) + list(Path('.').glob('*.pt')) + list(Path('weights').glob('*.pt')):
     if pt_file.exists() and pt_file.stat().st_size < 2048:
@@ -84,7 +81,8 @@ if not torch.cuda.is_available():
     raise RuntimeError('PyTorch CUDA is unavailable! Verify GPU runtime type and restart session.')
 
 vram_gb = round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 2)
-DET_BATCH = 16 if vram_gb >= 20.0 else 8
+DET_BATCH = 16 if vram_gb >= 20.0 else 4
+DET_EPOCHS = 120 if vram_gb >= 20.0 else 80
 SEV_BATCH = 32 if vram_gb >= 20.0 else 16
 
 git_sha = subprocess.check_output(['git', 'rev-parse', '--short', 'HEAD'], text=True).strip()
@@ -97,6 +95,7 @@ env_info = {{
     'gpu_name': torch.cuda.get_device_name(0),
     'gpu_vram_gb': vram_gb,
     'det_batch': DET_BATCH,
+    'det_epochs': DET_EPOCHS,
     'sev_batch': SEV_BATCH,
     'ultralytics': ultralytics.__version__,
 }}
@@ -111,53 +110,44 @@ subprocess.run(['pytest', 'tests', '-q'], check=True)
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Gate G0: Auto-Locate Drive Datasets -> Local SSD Copy, CarDD Polygon Conversion, & Duplicate Audit
+            """# Gate G0: Locate or Auto-Download CarDD + VehiDE via KaggleHub, Convert Polygons & Audit Leakage
 from pathlib import Path
 import json, os, shutil, yaml
+import kagglehub
 from src.utils.prepare_cardd_seg import CARDD_CLASSES, convert_cardd_coco_to_yolo_seg
 from src.utils.dataset_manifest import build_split_manifest, find_cross_split_duplicates
 
-# Optional: if user placed private kaggle.json inside DRIVE_ROOT (never committed), enable Kaggle downloads
 drive_kaggle = Path(f'{DRIVE_ROOT}/kaggle.json')
 if drive_kaggle.exists() and not Path('/root/.kaggle/kaggle.json').exists():
     Path('/root/.kaggle').mkdir(parents=True, exist_ok=True)
     shutil.copy2(drive_kaggle, '/root/.kaggle/kaggle.json')
     os.chmod('/root/.kaggle/kaggle.json', 0o600)
-    print('Configured Kaggle CLI from Drive kaggle.json')
 
-def _find_dataset_dir(candidates):
+def _find_first_existing(candidates):
     for c in candidates:
         p = Path(c)
         if p.exists():
             return p
     return None
 
-CARDD_DRIVE = _find_dataset_dir([
+# 1. CarDD COCO (Drive or anonymous kagglehub download onto fast local SSD)
+cardd_source = _find_first_existing([
     f'{DRIVE_ROOT}/datasets/CarDD_release',
     f'{DRIVE_ROOT}/raw/cardd_original/CarDD_release',
-    f'{DRIVE_ROOT}/raw/CarDD_release',
     '/content/drive/MyDrive/CarDD_release',
-    '/content/drive/MyDrive/CarDD',
+    '/content/cardd_local',
 ])
+if cardd_source is None:
+    print('CarDD not found in Drive -> downloading CarDD_release (COCO polygons) via kagglehub...')
+    cardd_source = Path(kagglehub.dataset_download('nasimetemadi/car-damage-detection'))
+print('CarDD source resolved:', cardd_source)
 
-CARDD_ROOT = Path('/content/cardd_local')
-if CARDD_DRIVE is not None:
-    if not CARDD_ROOT.exists():
-        print(f'Copying {CARDD_DRIVE} -> {CARDD_ROOT} for fast local SSD training...')
-        shutil.copytree(CARDD_DRIVE, CARDD_ROOT)
-    else:
-        print(f'Using cached local {CARDD_ROOT}')
-else:
-    print(f'CarDD not yet found in Drive. Place CarDD_release under {DRIVE_ROOT}/datasets/CarDD_release')
-
-cardd_coco_dir = None
-for sub in [CARDD_ROOT, CARDD_ROOT / 'CarDD_COCO']:
-    if (sub / 'annotations/instances_train2017.json').exists():
-        cardd_coco_dir = sub
-        break
+train_json_matches = list(Path(cardd_source).rglob('instances_train2017.json'))
+cardd_coco_dir = train_json_matches[0].parent.parent if train_json_matches else None
 
 yolo_seg_root = Path('/content/cardd_yolo_seg')
 if cardd_coco_dir is not None:
+    print('CarDD COCO root:', cardd_coco_dir)
     splits_cfg = {
         'train': (cardd_coco_dir / 'annotations/instances_train2017.json', cardd_coco_dir / 'train2017'),
         'val': (cardd_coco_dir / 'annotations/instances_val2017.json', cardd_coco_dir / 'val2017'),
@@ -186,26 +176,39 @@ if cardd_coco_dir is not None:
     (yolo_seg_root / 'data_seg.yaml').write_text(yaml.safe_dump(data_seg_cfg, sort_keys=False))
 
     split_dirs = {k: v[1] for k, v in splits_cfg.items() if v[1].exists()}
-    if len(split_dirs) >= 2:
-        manifest = build_split_manifest(split_dirs, out_json=Path(f'{DRIVE_ROOT}/manifests/cardd_manifest.json'))
+    manifest_file = Path(f'{DRIVE_ROOT}/manifests/cardd_manifest.json')
+    if len(split_dirs) >= 2 and not manifest_file.exists():
+        manifest = build_split_manifest(split_dirs, out_json=manifest_file)
         dups = find_cross_split_duplicates(manifest, phash_max_dist=4)
         print('[G0 Duplicate Check]', {'exact': dups['num_exact_dups'], 'near_phash': dups['num_near_dups']})
 else:
-    print('CarDD COCO annotations not found locally yet; Workstream B2 (data3a severity) runs immediately.')
+    raise FileNotFoundError('Could not locate instances_train2017.json under ' + str(cardd_source))
+
+# 2. VehiDE raw images (Drive or kagglehub download) for full 2,324-image Cell 8 eval
+VEHIDE_ROOT = _find_first_existing([
+    f'{DRIVE_ROOT}/datasets/VehiDE',
+    '/content/drive/MyDrive/VehiDE',
+])
+if VEHIDE_ROOT is None:
+    print('VehiDE not in Drive -> downloading via kagglehub...')
+    VEHIDE_ROOT = Path(kagglehub.dataset_download('hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection'))
+print('VehiDE root resolved:', VEHIDE_ROOT)
 """
         )
     )
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Workstream A1-A2: Train Single Models (YOLO26m-seg-P2, YOLO11m-seg-P2, RT-DETR-L) on Cloud GPU
+            """# Workstream A1: Train Primary Single Model YOLO26m-seg-P2 @ 1024px (Resume-Safe)
 from pathlib import Path
-from src.detection.train_cloud_detector import train_cloud_detector
+from src.detection.train_cloud_detector import train_cloud_detector, export_yolo_coco_predictions
+from src.detection.evaluate_coco_ap import evaluate_coco_predictions
 
 CARDD_SEG_YAML = Path('/content/cardd_yolo_seg/data_seg.yaml')
 CKPT_DIR = Path(f'{DRIVE_ROOT}/checkpoints/detection')
+Y26_BEST = CKPT_DIR / 'yolo26m_seg_p2_1024/weights/best.pt'
 
-if CARDD_SEG_YAML.exists():
+if not Y26_BEST.exists():
     res_y26 = train_cloud_detector(
         model_spec='configs/phase_b/yolo26_seg_p2.yaml',
         scale='m',
@@ -214,11 +217,39 @@ if CARDD_SEG_YAML.exists():
         project_dir=CKPT_DIR,
         run_name='yolo26m_seg_p2_1024',
         imgsz=1024,
-        epochs=120,
+        epochs=DET_EPOCHS,
         batch=DET_BATCH,
+        patience=20,
         seed=42,
     )
-    res_y11 = train_cloud_detector(
+    print('Trained YOLO26m-seg-P2:', res_y26)
+else:
+    print('Found existing checkpoint, skipping re-train:', Y26_BEST)
+
+VAL_GT = cardd_coco_dir / 'annotations/instances_val2017.json'
+TEST_GT = cardd_coco_dir / 'annotations/instances_test2017.json'
+y26_test_preds = Path(f'{DRIVE_ROOT}/reports/yolo26m_seg_p2_test_preds.json')
+if Y26_BEST.exists() and TEST_GT.exists():
+    export_yolo_coco_predictions(Y26_BEST, cardd_coco_dir / 'test2017', TEST_GT, y26_test_preds, imgsz=1024, conf=0.001)
+    y26_box = evaluate_coco_predictions(TEST_GT, y26_test_preds, iou_type='bbox')
+    y26_seg = evaluate_coco_predictions(TEST_GT, y26_test_preds, iou_type='segm')
+    print('[YOLO26m-seg-P2 Test Box]', y26_box)
+    print('[YOLO26m-seg-P2 Test Mask]', y26_seg)
+"""
+        )
+    )
+
+    cells.append(
+        nbf.v4.new_code_cell(
+            """# Workstream A2: Train Diverse Secondary Architectures (YOLO11m-seg-P2 & RT-DETR-L, Resume-Safe)
+from pathlib import Path
+from src.detection.train_cloud_detector import train_cloud_detector
+
+Y11_BEST = CKPT_DIR / 'yolo11m_seg_p2_1024/weights/best.pt'
+RTDETR_BEST = CKPT_DIR / 'rtdetr_l_1024/weights/best.pt'
+
+if not Y11_BEST.exists():
+    train_cloud_detector(
         model_spec='configs/phase_b/yolo11_seg_p2.yaml',
         scale='m',
         pretrained='yolo11m-seg.pt',
@@ -226,41 +257,44 @@ if CARDD_SEG_YAML.exists():
         project_dir=CKPT_DIR,
         run_name='yolo11m_seg_p2_1024',
         imgsz=1024,
-        epochs=120,
+        epochs=DET_EPOCHS,
         batch=DET_BATCH,
+        patience=20,
         seed=42,
     )
-    res_rtdetr = train_cloud_detector(
+
+if not RTDETR_BEST.exists():
+    train_cloud_detector(
         model_spec='rtdetr-l.pt',
         data_yaml=CARDD_SEG_YAML,
         project_dir=CKPT_DIR,
         run_name='rtdetr_l_1024',
         imgsz=1024,
-        epochs=100,
+        epochs=max(DET_EPOCHS - 20, 60),
         batch=DET_BATCH,
+        patience=20,
         seed=42,
         use_albumentations=False,
     )
-    print('Completed detector trainings:', res_y26, res_y11, res_rtdetr)
-else:
-    print('Skipping CarDD detection training until CarDD_release is available.')
+print('Secondary models ready:', {'yolo11m_seg_p2': Y11_BEST.exists(), 'rtdetr_l': RTDETR_BEST.exists()})
 """
         )
     )
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Gate G1 & G2: Official COCO Box/Mask AP + SAHI+WBF Ensemble + Clean-Car Negatives
+            """# Gate G1 & G2: Official COCO Single-Model Table + Val-Tuned SAHI+WBF Ensemble Table
 import json
 from pathlib import Path
 from PIL import Image
 import numpy as np
 from src.detection.train_cloud_detector import export_yolo_coco_predictions
-from src.detection.evaluate_coco_ap import evaluate_coco_predictions, evaluate_clean_car_negatives
+from src.detection.evaluate_coco_ap import evaluate_coco_predictions
 from src.detection.sahi_wbf_infer import build_ultralytics_predict_fn, run_sahi_wbf_on_image
 
-TEST_GT = (cardd_coco_dir / 'annotations/instances_test2017.json') if cardd_coco_dir else Path('/nonexistent')
-TEST_IMG_DIR = (cardd_coco_dir / 'test2017') if cardd_coco_dir else Path('/nonexistent')
+VAL_GT = cardd_coco_dir / 'annotations/instances_val2017.json'
+TEST_GT = cardd_coco_dir / 'annotations/instances_test2017.json'
+TEST_IMG_DIR = cardd_coco_dir / 'test2017'
 
 single_models = {
     'yolo26m_seg_p2': CKPT_DIR / 'yolo26m_seg_p2_1024/weights/best.pt',
@@ -278,58 +312,121 @@ for name, weights_path in single_models.items():
         report_table['single_models'][name] = {'bbox': box_m, 'segm': seg_m}
         print(f'[Single {name}] Box AP={box_m["AP"]:.4f} AP50={box_m["AP50"]:.4f} AP_S={box_m["AP_S"]:.4f}')
 
+# Tune SAHI+WBF strictly on VAL before running ONCE on TEST
 avail_weights = [w for w in single_models.values() if w.exists()]
 if TEST_GT.exists() and len(avail_weights) >= 2:
+    val_data = json.loads(VAL_GT.read_text(encoding='utf-8'))
     gt_data = json.loads(TEST_GT.read_text(encoding='utf-8'))
     cats = sorted(gt_data['categories'], key=lambda c: int(c['id']))
     idx_to_cat = {i: int(c['id']) for i, c in enumerate(cats)}
     pred_fns = [build_ultralytics_predict_fn(w, imgsz=1024, conf=0.001) for w in avail_weights]
-    ens_preds = []
-    for img_meta in gt_data['images']:
-        img_p = TEST_IMG_DIR / img_meta['file_name']
-        if not img_p.exists():
-            continue
-        rgb = np.asarray(Image.open(img_p).convert('RGB'))
-        fused = run_sahi_wbf_on_image(rgb, pred_fns, slice_size=640, overlap_ratio=0.25, include_full_view=True)
-        for det in fused:
-            x1, y1, x2, y2 = det['bbox_xyxy']
-            ens_preds.append({
-                'image_id': int(img_meta['id']),
-                'category_id': idx_to_cat.get(det['label'], det['label'] + 1),
-                'bbox': [x1, y1, max(x2 - x1, 0.0), max(y2 - y1, 0.0)],
-                'score': det['score'],
-            })
+
+    def _run_sahi_split(meta_data, img_dir, iou_thr=0.55):
+        preds = []
+        for img_meta in meta_data['images']:
+            img_p = img_dir / img_meta['file_name']
+            if not img_p.exists():
+                continue
+            rgb = np.asarray(Image.open(img_p).convert('RGB'))
+            fused = run_sahi_wbf_on_image(rgb, pred_fns, slice_size=640, overlap_ratio=0.25, include_full_view=True, iou_thr=iou_thr)
+            for det in fused:
+                x1, y1, x2, y2 = det['bbox_xyxy']
+                preds.append({
+                    'image_id': int(img_meta['id']),
+                    'category_id': idx_to_cat.get(det['label'], det['label'] + 1),
+                    'bbox': [x1, y1, max(x2 - x1, 0.0), max(y2 - y1, 0.0)],
+                    'score': det['score'],
+                })
+        return preds
+
+    best_iou_thr = 0.55
+    best_val_ap = -1.0
+    for cand_iou in (0.50, 0.55, 0.65):
+        val_p = _run_sahi_split(val_data, cardd_coco_dir / 'val2017', iou_thr=cand_iou)
+        vp_path = Path('/content/sahi_val_tmp.json')
+        vp_path.write_text(json.dumps(val_p), encoding='utf-8')
+        vm = evaluate_coco_predictions(VAL_GT, vp_path, iou_type='bbox')
+        if vm['AP'] > best_val_ap:
+            best_val_ap = vm['AP']
+            best_iou_thr = cand_iou
+    print(f'[Val SAHI+WBF Selected] iou_thr={best_iou_thr} (val AP={best_val_ap:.4f})')
+
+    ens_preds = _run_sahi_split(gt_data, TEST_IMG_DIR, iou_thr=best_iou_thr)
     ens_out = Path(f'{DRIVE_ROOT}/reports/sahi_wbf_ensemble_test_preds.json')
     ens_out.write_text(json.dumps(ens_preds), encoding='utf-8')
     ens_box = evaluate_coco_predictions(TEST_GT, ens_out, iou_type='bbox')
-    report_table['ensemble']['sahi_wbf'] = ens_box
-    print(f'[Ensemble SAHI+WBF] Box AP={ens_box["AP"]:.4f} AP50={ens_box["AP50"]:.4f} AP_S={ens_box["AP_S"]:.4f}')
+    report_table['ensemble']['sahi_wbf'] = {'val_selected_iou_thr': best_iou_thr, **ens_box}
+    print(f'[Ensemble SAHI+WBF Test] Box AP={ens_box["AP"]:.4f} AP50={ens_box["AP50"]:.4f} AP_S={ens_box["AP_S"]:.4f}')
+
+Path(f'{DRIVE_ROOT}/reports/cardd_detection_summary.json').write_text(json.dumps(report_table, indent=2), encoding='utf-8')
 """
         )
     )
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Workstream B1 (Gate G3): 7-Class Sobel FP Verifier & E2E Kill-Switch Check
-import torch
+            """# Workstream B1 (Gate G3): Train 7-Class Sobel FP Verifier & Run E2E Kill-Switch Gate
+import json
+from pathlib import Path
+from PIL import Image
+import numpy as np
+from src.detection.train_cloud_detector import export_yolo_coco_predictions
 from src.classification.train_fp_verifier import (
-    SobelFPVerifier,
-    make_4ch_sobel_tensor,
-    extract_predicted_crops_with_background,
     compare_detector_vs_verified_e2e,
+    extract_predicted_crops_with_background,
+    fit_fp_verifier_model,
+    load_coco_boxes_by_filename,
+    predict_crop_probs_by_image,
 )
 
-device = 'cuda' if torch.cuda.is_available() else 'cpu'
-verifier = SobelFPVerifier(backbone_name='convnext_small', num_classes=7, in_channels=4, pretrained=True).to(device)
-print('7-Class SobelFPVerifier ready on', device, '| params:', sum(p.numel() for p in verifier.parameters()))
-print('Run compare_detector_vs_verified_e2e() on CarDD val predicted crops -> keep ONLY if verifier_improves_e2e == True.')
+PRIMARY_BEST = CKPT_DIR / 'yolo26m_seg_p2_1024/weights/best.pt'
+if PRIMARY_BEST.exists() and cardd_coco_dir is not None:
+    def _collect_samples(split_name, gt_json, img_dir, conf=0.25):
+        tmp_pred = Path(f'/content/fp_stage1_{split_name}.json')
+        export_yolo_coco_predictions(PRIMARY_BEST, img_dir, gt_json, tmp_pred, imgsz=1024, conf=conf)
+        gt_map, pred_map = load_coco_boxes_by_filename(gt_json, tmp_pred, min_score=conf)
+        samples = []
+        for fname, preds in pred_map.items():
+            if not preds:
+                continue
+            img_p = img_dir / fname
+            if not img_p.exists():
+                continue
+            rgb = np.asarray(Image.open(img_p).convert('RGB'))
+            samples.extend(extract_predicted_crops_with_background(rgb, preds, gt_map.get(fname, [])))
+        return samples, gt_map, pred_map
+
+    tr_samples, _, _ = _collect_samples('train', cardd_coco_dir / 'annotations/instances_train2017.json', cardd_coco_dir / 'train2017')
+    va_samples, val_gt, val_preds = _collect_samples('val', cardd_coco_dir / 'annotations/instances_val2017.json', cardd_coco_dir / 'val2017')
+    verifier_ckpt = Path(f'{DRIVE_ROOT}/checkpoints/fp_verifier_convnext_small.pt')
+    fit_summary = fit_fp_verifier_model(
+        tr_samples, va_samples, out_ckpt=verifier_ckpt, backbone_name='convnext_small', epochs=10, batch_size=32
+    )
+
+    val_probs = predict_crop_probs_by_image(verifier_ckpt, cardd_coco_dir / 'val2017', val_preds)
+    ks_val = compare_detector_vs_verified_e2e(val_gt, val_preds, val_probs, bg_reject_thr=0.50)
+    print('[Gate G3 Val Kill-Switch]', ks_val)
+
+    out_ks = {'fit': fit_summary, 'val': ks_val}
+    if ks_val['verifier_improves_e2e']:
+        te_pred_json = Path(f'{DRIVE_ROOT}/reports/yolo26m_seg_p2_test_preds.json')
+        test_gt, test_preds = load_coco_boxes_by_filename(cardd_coco_dir / 'annotations/instances_test2017.json', te_pred_json, min_score=0.25)
+        test_probs = predict_crop_probs_by_image(verifier_ckpt, cardd_coco_dir / 'test2017', test_preds)
+        ks_test = compare_detector_vs_verified_e2e(test_gt, test_preds, test_probs, bg_reject_thr=0.50)
+        out_ks['test'] = ks_test
+        print('[Gate G3 Test Verified E2E]', ks_test)
+    else:
+        print('[Gate G3 Decision] Kill-switch triggered: retaining detector-only (verifier did not beat detector on val).')
+
+    Path(f'{DRIVE_ROOT}/reports/fp_verifier_killswitch.json').write_text(json.dumps(out_ks, indent=2), encoding='utf-8')
 """
         )
     )
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Workstream B2 (Gate G4): Tuned 384px ConvNeXt-Small, Swin-T & EfficientNetV2-S CORAL + TTA & Ensemble
+            """# Workstream B2 (Gate G4): Tuned 384px ConvNeXt-Small, Swin-T & EfficientNetV2-S CORAL (Already Trained!)
+# Skip re-running this cell if severity_*_384_tuned checkpoints already exist in Google Drive; run Cell 7 instead.
 import shutil
 from pathlib import Path
 
@@ -342,8 +439,6 @@ from pathlib import Path
 !python src/severity/train_severity.py --backbone efficientnet_v2_s --loss coral --img-size 384 --lr 2e-4 --backbone-lr-mult 0.25 --weight-decay 0.01 --warmup-epochs 3 --patience 10 --randaugment --num-workers 2 --epochs 40 --batch-size {SEV_BATCH} --out-dir {DRIVE_ROOT}/checkpoints/severity_effnetv2_s_384_tuned
 !python src/severity/evaluate_severity.py --weights {DRIVE_ROOT}/checkpoints/severity_effnetv2_s_384_tuned/best_ordinal_model.pt --split test --out-prefix phase_b_effnetv2_s_384_tuned --img-size 384 --batch-size {SEV_BATCH}
 
-!python src/severity/eval_ensemble.py --tta --batch-size {SEV_BATCH} --weights {DRIVE_ROOT}/checkpoints/severity_convnext_small_384_tuned/best_ordinal_model.pt {DRIVE_ROOT}/checkpoints/severity_swin_t_384_tuned/best_ordinal_model.pt {DRIVE_ROOT}/checkpoints/severity_effnetv2_s_384_tuned/best_ordinal_model.pt --out-json {DRIVE_ROOT}/reports/phase_b_severity_ensemble_test.json
-
 for rep_name in (
     'phase_b_convnext_small_384_tuned_severity_report_test.json',
     'phase_b_swin_t_384_tuned_severity_report_test.json',
@@ -352,10 +447,6 @@ for rep_name in (
     src_rep = Path('evaluation/severity') / rep_name
     if src_rep.exists():
         shutil.copy2(src_rep, Path(f'{DRIVE_ROOT}/reports') / rep_name)
-
-from src.severity.ordinal import MultimodalCoralSeverity
-mm_model = MultimodalCoralSeverity(backbone_name='convnext_small', tab_dim=6, num_classes=3, pretrained=False)
-print('MultimodalCoralSeverity instantiated cleanly:', type(mm_model).__name__)
 """
         )
     )
@@ -374,27 +465,41 @@ print('MultimodalCoralSeverity instantiated cleanly:', type(mm_model).__name__)
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Workstream A3: Full VeHIDE 2,324-Image Cross-Dataset Evaluation (Excluding mat_bo_phan)
+            """# Workstream A3: Auto-Export & Full VeHIDE 2,324-Image Cross-Dataset Evaluation (Excluding mat_bo_phan)
 from pathlib import Path
-import json
+import json, os
+from src.detection.train_cloud_detector import export_yolo_coco_predictions
 from src.experiments.generalization_eval import evaluate_vehide_coco
 
-VEHIDE_VAL_JSON = Path(f'{DRIVE_ROOT}/datasets/VehiDE/annotations/val.json')
-if not VEHIDE_VAL_JSON.exists():
-    VEHIDE_VAL_JSON = Path('/content/car-damage-ai/data/annotations/instances_vehide_val.json')
-VEHIDE_PREDS_JSON = Path(f'{DRIVE_ROOT}/reports/vehide_cardd_preds.json')
+VEHIDE_VAL_JSON = Path('/content/car-damage-ai/data/annotations/instances_vehide_val.json')
+PRIMARY_BEST = CKPT_DIR / 'yolo26m_seg_p2_1024/weights/best.pt'
 
-if VEHIDE_VAL_JSON.exists() and VEHIDE_PREDS_JSON.exists():
+if VEHIDE_VAL_JSON.exists() and VEHIDE_ROOT is not None and PRIMARY_BEST.exists():
+    val_meta = json.loads(VEHIDE_VAL_JSON.read_text(encoding='utf-8'))
+    target_names = {str(img['file_name']) for img in val_meta.get('images', [])}
+    flat_val_dir = Path('/content/vehide_val_flat')
+    flat_val_dir.mkdir(parents=True, exist_ok=True)
+    matched = 0
+    for p in Path(VEHIDE_ROOT).rglob('*'):
+        if p.is_file() and p.name in target_names:
+            dst = flat_val_dir / p.name
+            if not dst.exists():
+                os.symlink(p, dst)
+            matched += 1
+    print(f'Resolved {matched}/{len(target_names)} VeHIDE validation images.')
+
+    vehide_preds = Path(f'{DRIVE_ROOT}/reports/vehide_yolo26m_p2_preds.json')
+    export_yolo_coco_predictions(PRIMARY_BEST, flat_val_dir, VEHIDE_VAL_JSON, vehide_preds, imgsz=1024, conf=0.001)
     vh_summary = evaluate_vehide_coco(
         vehide_gt_json=VEHIDE_VAL_JSON,
-        cardd_preds_json=VEHIDE_PREDS_JSON,
+        cardd_preds_json=vehide_preds,
         work_dir=Path('/content/vehide_eval_work'),
         iou_type='bbox',
     )
-    Path(f'{DRIVE_ROOT}/reports/vehide_summary.json').write_text(json.dumps(vh_summary, indent=2))
-    print('[Full VeHIDE Eval]', vh_summary)
+    Path(f'{DRIVE_ROOT}/reports/vehide_summary.json').write_text(json.dumps(vh_summary, indent=2), encoding='utf-8')
+    print('[Full VeHIDE 2,324 Eval]', json.dumps(vh_summary, indent=2))
 else:
-    print('VeHIDE val JSON resolved to', VEHIDE_VAL_JSON, '| Run detector export on VeHIDE val images to score.')
+    print('Waiting on primary detector checkpoint & VehiDE images.')
 """
         )
     )
