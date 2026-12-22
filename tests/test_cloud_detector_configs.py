@@ -35,6 +35,17 @@ def test_p2_seg_configs_instantiate_and_predict_dummy_image():
         assert len(preds) == 1
         assert preds[0].orig_shape == (256, 256)
 
+        import torch
+
+        model.model.eval()
+        with torch.no_grad():
+            raw_out = model.model(torch.zeros(1, 3, 256, 256))
+        # Ultralytics SegmentationValidator hardcodes imgsz = 4 * proto.shape[2:], so proto must be imgsz // 4 (64x64)
+        proto = raw_out[0][1] if isinstance(raw_out[0], tuple) else raw_out[1]
+        assert tuple(proto.shape[2:]) == (64, 64), (
+            f"{rel_path} proto shape {tuple(proto.shape[2:])} breaks Ultralytics imgsz//4=(64, 64) mask scaling"
+        )
+
 
 def test_scaled_yaml_and_phase_b_augmentations(tmp_path: Path):
     base_cfg = REPO_ROOT / "configs/phase_b/yolo26_seg_p2.yaml"

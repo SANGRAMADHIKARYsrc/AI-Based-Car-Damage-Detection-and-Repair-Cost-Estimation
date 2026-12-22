@@ -92,9 +92,18 @@ if not torch.cuda.is_available():
     raise RuntimeError('PyTorch CUDA is unavailable! Verify GPU runtime type and restart session.')
 
 vram_gb = round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 2)
-DET_BATCH = 16 if vram_gb >= 20.0 else 4
-DET_EPOCHS = 120 if vram_gb >= 20.0 else 80
-SEV_BATCH = 32 if vram_gb >= 20.0 else 16
+IS_LARGE_GPU = vram_gb >= 20.0
+DET_SCALE = 'm' if IS_LARGE_GPU else 's'
+DET_IMGSZ = 1024 if IS_LARGE_GPU else 800
+DET_BATCH = 16 if IS_LARGE_GPU else 8
+DET_EPOCHS = 120 if IS_LARGE_GPU else 60
+DET_PATIENCE = 20 if IS_LARGE_GPU else 15
+DET_PRETRAINED_Y26 = f'yolo26{{DET_SCALE}}-seg.pt'
+DET_PRETRAINED_Y11 = f'yolo11{{DET_SCALE}}-seg.pt'
+PRIMARY_NAME = f'yolo26{{DET_SCALE}}_seg_p2v2_{{DET_IMGSZ}}'
+SEC_Y11_NAME = f'yolo11{{DET_SCALE}}_seg_p2v2_{{DET_IMGSZ}}'
+RTDETR_NAME = f'rtdetr_l_{{DET_IMGSZ}}'
+SEV_BATCH = 32 if IS_LARGE_GPU else 16
 
 git_sha = subprocess.check_output(['git', 'rev-parse', '--short', 'HEAD'], text=True).strip()
 env_info = {{
@@ -105,6 +114,9 @@ env_info = {{
     'cuda_available': torch.cuda.is_available(),
     'gpu_name': torch.cuda.get_device_name(0),
     'gpu_vram_gb': vram_gb,
+    'primary_run': PRIMARY_NAME,
+    'det_scale': DET_SCALE,
+    'det_imgsz': DET_IMGSZ,
     'det_batch': DET_BATCH,
     'det_epochs': DET_EPOCHS,
     'sev_batch': SEV_BATCH,
@@ -215,63 +227,63 @@ print('VehiDE root resolved:', VEHIDE_ROOT)
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Workstream A1: Train Primary Single Model YOLO26m-seg-P2 @ 1024px (Resume-Safe)
+            """# Workstream A1: Train Primary Single Model (Auto-Scaled T4: s@800px / L4-A100: m@1024px, Resume-Safe)
 from pathlib import Path
 from src.detection.train_cloud_detector import train_cloud_detector, export_yolo_coco_predictions
 from src.detection.evaluate_coco_ap import evaluate_coco_predictions
 
 CARDD_SEG_YAML = Path('/content/cardd_yolo_seg/data_seg.yaml')
 CKPT_DIR = Path(f'{DRIVE_ROOT}/checkpoints/detection')
-Y26_BEST = CKPT_DIR / 'yolo26m_seg_p2_1024/weights/best.pt'
+Y26_BEST = CKPT_DIR / PRIMARY_NAME / 'weights/best.pt'
 
 res_y26 = train_cloud_detector(
     model_spec='configs/phase_b/yolo26_seg_p2.yaml',
-    scale='m',
-    pretrained='yolo26m-seg.pt',
+    scale=DET_SCALE,
+    pretrained=DET_PRETRAINED_Y26,
     data_yaml=CARDD_SEG_YAML,
     project_dir=CKPT_DIR,
-    run_name='yolo26m_seg_p2_1024',
-    imgsz=1024,
+    run_name=PRIMARY_NAME,
+    imgsz=DET_IMGSZ,
     epochs=DET_EPOCHS,
     batch=DET_BATCH,
-    patience=20,
+    patience=DET_PATIENCE,
     seed=42,
 )
-print('YOLO26m-seg-P2 status:', res_y26)
+print(f'{PRIMARY_NAME} status:', res_y26)
 
 VAL_GT = cardd_coco_dir / 'annotations/instances_val2017.json'
 TEST_GT = cardd_coco_dir / 'annotations/instances_test2017.json'
-y26_test_preds = Path(f'{DRIVE_ROOT}/reports/yolo26m_seg_p2_test_preds.json')
+y26_test_preds = Path(f'{DRIVE_ROOT}/reports/{PRIMARY_NAME}_test_preds.json')
 if Y26_BEST.exists() and TEST_GT.exists():
-    export_yolo_coco_predictions(Y26_BEST, cardd_coco_dir / 'test2017', TEST_GT, y26_test_preds, imgsz=1024, conf=0.001)
+    export_yolo_coco_predictions(Y26_BEST, cardd_coco_dir / 'test2017', TEST_GT, y26_test_preds, imgsz=DET_IMGSZ, conf=0.001)
     y26_box = evaluate_coco_predictions(TEST_GT, y26_test_preds, iou_type='bbox')
     y26_seg = evaluate_coco_predictions(TEST_GT, y26_test_preds, iou_type='segm')
-    print('[YOLO26m-seg-P2 Test Box]', y26_box)
-    print('[YOLO26m-seg-P2 Test Mask]', y26_seg)
+    print(f'[{PRIMARY_NAME} Test Box]', y26_box)
+    print(f'[{PRIMARY_NAME} Test Mask]', y26_seg)
 """
         )
     )
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Workstream A2: Train Diverse Secondary Architectures (YOLO11m-seg-P2 & RT-DETR-L, Resume-Safe)
+            """# Workstream A2: Train Diverse Secondary Architectures (YOLO11-seg-P2 & RT-DETR-L, Resume-Safe)
 from pathlib import Path
 from src.detection.train_cloud_detector import train_cloud_detector
 
-Y11_BEST = CKPT_DIR / 'yolo11m_seg_p2_1024/weights/best.pt'
-RTDETR_BEST = CKPT_DIR / 'rtdetr_l_1024/weights/best.pt'
+Y11_BEST = CKPT_DIR / SEC_Y11_NAME / 'weights/best.pt'
+RTDETR_BEST = CKPT_DIR / RTDETR_NAME / 'weights/best.pt'
 
 train_cloud_detector(
     model_spec='configs/phase_b/yolo11_seg_p2.yaml',
-    scale='m',
-    pretrained='yolo11m-seg.pt',
+    scale=DET_SCALE,
+    pretrained=DET_PRETRAINED_Y11,
     data_yaml=CARDD_SEG_YAML,
     project_dir=CKPT_DIR,
-    run_name='yolo11m_seg_p2_1024',
-    imgsz=1024,
+    run_name=SEC_Y11_NAME,
+    imgsz=DET_IMGSZ,
     epochs=DET_EPOCHS,
     batch=DET_BATCH,
-    patience=20,
+    patience=DET_PATIENCE,
     seed=42,
 )
 
@@ -279,15 +291,15 @@ train_cloud_detector(
     model_spec='rtdetr-l.pt',
     data_yaml=CARDD_SEG_YAML,
     project_dir=CKPT_DIR,
-    run_name='rtdetr_l_1024',
-    imgsz=1024,
-    epochs=max(DET_EPOCHS - 20, 60),
-    batch=DET_BATCH,
-    patience=20,
+    run_name=RTDETR_NAME,
+    imgsz=DET_IMGSZ,
+    epochs=max(DET_EPOCHS - 15, 45),
+    batch=max(DET_BATCH // 2, 4),
+    patience=DET_PATIENCE,
     seed=42,
     use_albumentations=False,
 )
-print('Secondary models ready:', {'yolo11m_seg_p2': Y11_BEST.exists(), 'rtdetr_l': RTDETR_BEST.exists()})
+print('Secondary models ready:', {SEC_Y11_NAME: Y11_BEST.exists(), RTDETR_NAME: RTDETR_BEST.exists()})
 """
         )
     )
@@ -308,16 +320,16 @@ TEST_GT = cardd_coco_dir / 'annotations/instances_test2017.json'
 TEST_IMG_DIR = cardd_coco_dir / 'test2017'
 
 single_models = {
-    'yolo26m_seg_p2': CKPT_DIR / 'yolo26m_seg_p2_1024/weights/best.pt',
-    'yolo11m_seg_p2': CKPT_DIR / 'yolo11m_seg_p2_1024/weights/best.pt',
-    'rtdetr_l': CKPT_DIR / 'rtdetr_l_1024/weights/best.pt',
+    PRIMARY_NAME: CKPT_DIR / PRIMARY_NAME / 'weights/best.pt',
+    SEC_Y11_NAME: CKPT_DIR / SEC_Y11_NAME / 'weights/best.pt',
+    RTDETR_NAME: CKPT_DIR / RTDETR_NAME / 'weights/best.pt',
 }
 
 report_table = {'single_models': {}, 'ensemble': {}}
 for name, weights_path in single_models.items():
     if TEST_GT.exists() and weights_path.exists():
         pred_out = Path(f'{DRIVE_ROOT}/reports/{name}_test_preds.json')
-        export_yolo_coco_predictions(weights_path, TEST_IMG_DIR, TEST_GT, pred_out, imgsz=1024, conf=0.001)
+        export_yolo_coco_predictions(weights_path, TEST_IMG_DIR, TEST_GT, pred_out, imgsz=DET_IMGSZ, conf=0.001)
         box_m = evaluate_coco_predictions(TEST_GT, pred_out, iou_type='bbox')
         seg_m = evaluate_coco_predictions(TEST_GT, pred_out, iou_type='segm') if 'seg' in name else None
         report_table['single_models'][name] = {'bbox': box_m, 'segm': seg_m}
@@ -330,7 +342,7 @@ if TEST_GT.exists() and len(avail_weights) >= 2:
     gt_data = json.loads(TEST_GT.read_text(encoding='utf-8'))
     cats = sorted(gt_data['categories'], key=lambda c: int(c['id']))
     idx_to_cat = {i: int(c['id']) for i, c in enumerate(cats)}
-    pred_fns = [build_ultralytics_predict_fn(w, imgsz=1024, conf=0.001) for w in avail_weights]
+    pred_fns = [build_ultralytics_predict_fn(w, imgsz=DET_IMGSZ, conf=0.001) for w in avail_weights]
 
     def _run_sahi_split(meta_data, img_dir, iou_thr=0.55):
         preds = []
@@ -390,11 +402,11 @@ from src.classification.train_fp_verifier import (
     predict_crop_probs_by_image,
 )
 
-PRIMARY_BEST = CKPT_DIR / 'yolo26m_seg_p2_1024/weights/best.pt'
+PRIMARY_BEST = CKPT_DIR / PRIMARY_NAME / 'weights/best.pt'
 if PRIMARY_BEST.exists() and cardd_coco_dir is not None:
     def _collect_samples(split_name, gt_json, img_dir, conf=0.25):
         tmp_pred = Path(f'/content/fp_stage1_{split_name}.json')
-        export_yolo_coco_predictions(PRIMARY_BEST, img_dir, gt_json, tmp_pred, imgsz=1024, conf=conf)
+        export_yolo_coco_predictions(PRIMARY_BEST, img_dir, gt_json, tmp_pred, imgsz=DET_IMGSZ, conf=conf)
         gt_map, pred_map = load_coco_boxes_by_filename(gt_json, tmp_pred, min_score=conf)
         samples = []
         for fname, preds in pred_map.items():
@@ -420,7 +432,7 @@ if PRIMARY_BEST.exists() and cardd_coco_dir is not None:
 
     out_ks = {'fit': fit_summary, 'val': ks_val}
     if ks_val['verifier_improves_e2e']:
-        te_pred_json = Path(f'{DRIVE_ROOT}/reports/yolo26m_seg_p2_test_preds.json')
+        te_pred_json = Path(f'{DRIVE_ROOT}/reports/{PRIMARY_NAME}_test_preds.json')
         test_gt, test_preds = load_coco_boxes_by_filename(cardd_coco_dir / 'annotations/instances_test2017.json', te_pred_json, min_score=0.25)
         test_probs = predict_crop_probs_by_image(verifier_ckpt, cardd_coco_dir / 'test2017', test_preds)
         ks_test = compare_detector_vs_verified_e2e(test_gt, test_preds, test_probs, bg_reject_thr=0.50)
@@ -487,7 +499,7 @@ from src.detection.train_cloud_detector import export_yolo_coco_predictions
 from src.experiments.generalization_eval import evaluate_vehide_coco
 
 VEHIDE_VAL_JSON = Path('/content/car-damage-ai/data/annotations/instances_vehide_val.json')
-PRIMARY_BEST = CKPT_DIR / 'yolo26m_seg_p2_1024/weights/best.pt'
+PRIMARY_BEST = CKPT_DIR / PRIMARY_NAME / 'weights/best.pt'
 
 if VEHIDE_VAL_JSON.exists() and VEHIDE_ROOT is not None and PRIMARY_BEST.exists():
     val_meta = json.loads(VEHIDE_VAL_JSON.read_text(encoding='utf-8'))
@@ -503,8 +515,8 @@ if VEHIDE_VAL_JSON.exists() and VEHIDE_ROOT is not None and PRIMARY_BEST.exists(
             matched += 1
     print(f'Resolved {matched}/{len(target_names)} VeHIDE validation images.')
 
-    vehide_preds = Path(f'{DRIVE_ROOT}/reports/vehide_yolo26m_p2_preds.json')
-    export_yolo_coco_predictions(PRIMARY_BEST, flat_val_dir, VEHIDE_VAL_JSON, vehide_preds, imgsz=1024, conf=0.001)
+    vehide_preds = Path(f'{DRIVE_ROOT}/reports/vehide_{PRIMARY_NAME}_preds.json')
+    export_yolo_coco_predictions(PRIMARY_BEST, flat_val_dir, VEHIDE_VAL_JSON, vehide_preds, imgsz=DET_IMGSZ, conf=0.001)
     vh_summary = evaluate_vehide_coco(
         vehide_gt_json=VEHIDE_VAL_JSON,
         cardd_preds_json=vehide_preds,

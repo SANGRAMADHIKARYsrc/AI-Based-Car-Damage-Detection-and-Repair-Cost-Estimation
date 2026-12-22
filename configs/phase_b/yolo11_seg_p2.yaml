@@ -46,4 +46,4 @@ head:
   - [[-1, 10], 1, Concat, [1]] # cat head P5
   - [-1, 2, C3k2, [1024, True]] # 28 (P5/32-large)
 
-  - [[19, 22, 25, 28], 1, Segment, [nc, 32, 256]] # Segment(P2, P3, P4, P5)
+  - [[22, 25, 28], 1, Segment, [nc, 32, 256]] # P2-enriched Segment(P3, P4, P5) preserving stride-4 proto
