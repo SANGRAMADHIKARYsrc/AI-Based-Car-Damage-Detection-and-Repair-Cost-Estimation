@@ -188,11 +188,14 @@ def link_images_for_yolo_split(src_images_dir: Path, dst_images_dir: Path) -> in
         if not src_file.is_file() or src_file.suffix.lower() not in exts:
             continue
         dst_file = dst_dir / src_file.name
-        if not dst_file.exists():
+        if not dst_file.exists() and not dst_file.is_symlink():
             try:
                 os.link(src_file, dst_file)
             except OSError:
-                shutil.copy2(src_file, dst_file)
+                try:
+                    dst_file.symlink_to(src_file.resolve())
+                except OSError:
+                    shutil.copy2(src_file, dst_file)
         count += 1
     return count
 

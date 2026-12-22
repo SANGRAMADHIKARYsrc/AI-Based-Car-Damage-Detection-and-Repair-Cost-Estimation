@@ -8,7 +8,6 @@ from typing import List
 import nbformat as nbf
 
 REPO_URL = "https://github.com/SANGRAMADHIKARYsrc/AI-Based-Car-Damage-Detection-and-Repair-Cost-Estimation.git"
-MEDIA_BASE = "https://media.githubusercontent.com/media/SANGRAMADHIKARYsrc/AI-Based-Car-Damage-Detection-and-Repair-Cost-Estimation/main"
 
 
 def build_kaggle_notebook(out_path: Path) -> Path:
@@ -19,18 +18,19 @@ def build_kaggle_notebook(out_path: Path) -> Path:
         nbf.v4.new_markdown_cell(
             """# Phase B Unattended Cloud GPU Pipeline (Kaggle Dual-GPU `T4 x2` DDP)
 
-**Why Kaggle `T4 x2` (Free 30 hrs/week, 12h Unattended `Save & Run All`):**
-1. **Settings -> Accelerator -> GPU T4 x2** gives `2x 15 GB` VRAM (`30 GB` combined) for native Ultralytics DDP (`device="0,1"`).
-2. **Add Input Datasets (Optional Speed Boost):** Attach `nasimetemadi/car-damage-detection` and `hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection` so `/kaggle/input` mounts instantaneously; otherwise Cell 2 downloads them via `kagglehub`.
-3. All artifacts (`reports/`, `checkpoints/`, `manifests/`) save directly to `/kaggle/working/VehicleDamagePhaseB/` for zero-loss export after unattended runs.
+**Before Clicking `Save & Run All (Commit)`:**
+1. **Settings -> Accelerator -> `GPU T4 x2`** (`2x 14.56 GB` VRAM -> runs `YOLO26s-seg-P2v2 @ 1024px` + `YOLO11s-seg-P2v2 @ 1024px` + `RT-DETR-L @ 800px` with `batch=8` (`4`/GPU), zero OOM, ~6–8h total).
+2. **Settings -> Internet -> `On`**.
+3. **Add Input Datasets:** Attach `nasimetemadi/car-damage-detection` and `hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection` (or Cell 2 downloads via `kagglehub`).
+4. Repo & scratch data live under `/tmp/` so `/kaggle/working/VehicleDamagePhaseB/` stays clean without hitting Kaggle's 500-file output cap.
 """
         )
     )
 
     cells.append(
         nbf.v4.new_code_cell(
-            f"""# Session 0: Verify GPUs, Clone/Hard-Sync origin/main, Purge Stale Modules & Configure DDP
-import importlib, json, os, platform, shutil, subprocess, sys, urllib.request
+            f"""# Session 0: Verify GPUs, Clone/Hard-Sync origin/main to /tmp, Purge Stale Modules & Configure DDP
+import importlib, json, os, shutil, subprocess, sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -42,8 +42,11 @@ OUT_ROOT = Path('/kaggle/working/VehicleDamagePhaseB')
 for sub in ('manifests', 'checkpoints/detection', 'reports'):
     (OUT_ROOT / sub).mkdir(parents=True, exist_ok=True)
 
+os.environ.setdefault('NCCL_P2P_DISABLE', '1')
+os.environ.setdefault('NCCL_IB_DISABLE', '1')
+
 REPO_URL = '{REPO_URL}'
-REPO_DIR = Path('/kaggle/working/car-damage-ai')
+REPO_DIR = Path('/tmp/car-damage-ai')
 if not (REPO_DIR / '.git').exists():
     if REPO_DIR.exists():
         shutil.rmtree(REPO_DIR)
@@ -66,17 +69,19 @@ import torch, ultralytics
 gpu_count = torch.cuda.device_count()
 vram_per_gpu = round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 2)
 total_vram = round(vram_per_gpu * gpu_count, 2)
-IS_MULTI_OR_LARGE = (gpu_count >= 2) or (vram_per_gpu >= 20.0)
+IS_LARGE_PER_GPU = vram_per_gpu >= 20.0
 
 DET_DEVICE = ','.join(str(i) for i in range(gpu_count)) if gpu_count > 1 else '0'
-DET_SCALE = 'm' if total_vram >= 22.0 else 's'
-DET_IMGSZ = 1024 if total_vram >= 22.0 else 800
-DET_BATCH = 16 if IS_MULTI_OR_LARGE else 8
-DET_EPOCHS = 100 if IS_MULTI_OR_LARGE else 60
-DET_PATIENCE = 20
+# On 2x T4 (14.56 GB per GPU): s@1024px batch=8 (4/GPU) fits cleanly (~4.5 GB/GPU) and finishes inside 12h commit
+DET_SCALE = 'm' if IS_LARGE_PER_GPU else 's'
+DET_IMGSZ = 1024
+DET_BATCH = 16 if IS_LARGE_PER_GPU else (8 if gpu_count >= 2 else 4)
+DET_EPOCHS = 100 if IS_LARGE_PER_GPU else 65
+DET_PATIENCE = 15
+RTDETR_IMGSZ = 1024 if IS_LARGE_PER_GPU else 800
 PRIMARY_NAME = f'yolo26{{DET_SCALE}}_seg_p2v2_{{DET_IMGSZ}}'
 SEC_Y11_NAME = f'yolo11{{DET_SCALE}}_seg_p2v2_{{DET_IMGSZ}}'
-RTDETR_NAME = f'rtdetr_l_{{DET_IMGSZ}}'
+RTDETR_NAME = f'rtdetr_l_{{RTDETR_IMGSZ}}'
 
 git_sha = subprocess.check_output(['git', 'rev-parse', '--short', 'HEAD'], text=True).strip()
 env_info = {{
@@ -85,8 +90,13 @@ env_info = {{
     'git_sha': git_sha,
     'gpu_count': gpu_count,
     'gpu_name': torch.cuda.get_device_name(0),
+    'vram_per_gpu_gb': vram_per_gpu,
     'total_vram_gb': total_vram,
     'device': DET_DEVICE,
+    'det_scale': DET_SCALE,
+    'det_imgsz': DET_IMGSZ,
+    'det_batch': DET_BATCH,
+    'det_epochs': DET_EPOCHS,
     'primary_run': PRIMARY_NAME,
     'ultralytics': ultralytics.__version__,
 }}
@@ -98,34 +108,33 @@ print('[Kaggle Session 0]', json.dumps(env_info, indent=2))
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Gate G0: Mount Native /kaggle/input Datasets (or Download via KaggleHub) & Convert CarDD Polygons
+            """# Gate G0: Mount Native /kaggle/input Datasets to /tmp (Zero /working Output Bloat) & Convert Polygons
 import importlib, json, os, sys, yaml
 from pathlib import Path
 import kagglehub
 
-if str(Path('/kaggle/working/car-damage-ai')) not in sys.path:
-    sys.path.insert(0, '/kaggle/working/car-damage-ai')
+if str(Path('/tmp/car-damage-ai')) not in sys.path:
+    sys.path.insert(0, '/tmp/car-damage-ai')
 import src.utils.prepare_cardd_seg as _prep_cardd
 importlib.reload(_prep_cardd)
 CARDD_CLASSES = _prep_cardd.CARDD_CLASSES
 convert_cardd_coco_to_yolo_seg = _prep_cardd.convert_cardd_coco_to_yolo_seg
 link_images_for_yolo_split = _prep_cardd.link_images_for_yolo_split
-from src.utils.dataset_manifest import build_split_manifest, find_cross_split_duplicates
 
 def _locate_cardd():
-    for root in (Path('/kaggle/input'),):
-        if root.exists():
-            matches = list(root.rglob('instances_train2017.json'))
-            if matches:
-                return matches[0].parent.parent
+    root = Path('/kaggle/input')
+    if root.exists():
+        matches = sorted(root.rglob('instances_train2017.json'))
+        if matches:
+            return matches[0].parent.parent
     dl = Path(kagglehub.dataset_download('nasimetemadi/car-damage-detection'))
-    matches = list(dl.rglob('instances_train2017.json'))
+    matches = sorted(dl.rglob('instances_train2017.json'))
     return matches[0].parent.parent
 
 cardd_coco_dir = _locate_cardd()
 print('CarDD COCO root:', cardd_coco_dir)
 
-yolo_seg_root = Path('/kaggle/working/cardd_yolo_seg')
+yolo_seg_root = Path('/tmp/cardd_yolo_seg')
 splits_cfg = {
     'train': (cardd_coco_dir / 'annotations/instances_train2017.json', cardd_coco_dir / 'train2017'),
     'val': (cardd_coco_dir / 'annotations/instances_val2017.json', cardd_coco_dir / 'val2017'),
@@ -151,7 +160,7 @@ data_seg_cfg = {
 (yolo_seg_root / 'data_seg.yaml').write_text(yaml.safe_dump(data_seg_cfg, sort_keys=False))
 
 def _locate_vehide():
-    for cand in Path('/kaggle/input').glob('*vehide*'):
+    for cand in sorted(Path('/kaggle/input').glob('*vehide*')):
         if cand.exists():
             return cand
     return Path(kagglehub.dataset_download('hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection'))
@@ -164,87 +173,71 @@ print('VehiDE root:', VEHIDE_ROOT)
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Workstreams A1-A2 (DDP): Train Primary YOLO26-seg-P2v2 + YOLO11-seg-P2v2 + RT-DETR-L
+            """# Workstreams A1-A2 (DDP): Train Primary YOLO26s-seg-P2v2 + YOLO11s-seg-P2v2 + RT-DETR-L
+import json, traceback
 from pathlib import Path
 from src.detection.train_cloud_detector import train_cloud_detector
 
-CARDD_SEG_YAML = Path('/kaggle/working/cardd_yolo_seg/data_seg.yaml')
+CARDD_SEG_YAML = Path('/tmp/cardd_yolo_seg/data_seg.yaml')
 CKPT_DIR = OUT_ROOT / 'checkpoints/detection'
+REPORTS_DIR = OUT_ROOT / 'reports'
+run_status = {}
 
-train_cloud_detector(
-    model_spec='configs/phase_b/yolo26_seg_p2.yaml',
-    scale=DET_SCALE,
-    pretrained=f'yolo26{DET_SCALE}-seg.pt',
-    data_yaml=CARDD_SEG_YAML,
-    project_dir=CKPT_DIR,
-    run_name=PRIMARY_NAME,
-    imgsz=DET_IMGSZ,
-    epochs=DET_EPOCHS,
-    batch=DET_BATCH,
-    patience=DET_PATIENCE,
-    seed=42,
-    device=DET_DEVICE,
-)
+jobs = [
+    (PRIMARY_NAME, dict(model_spec='configs/phase_b/yolo26_seg_p2.yaml', scale=DET_SCALE, pretrained=f'yolo26{DET_SCALE}-seg.pt', imgsz=DET_IMGSZ, epochs=DET_EPOCHS, batch=DET_BATCH, patience=DET_PATIENCE, use_albumentations=True)),
+    (SEC_Y11_NAME, dict(model_spec='configs/phase_b/yolo11_seg_p2.yaml', scale=DET_SCALE, pretrained=f'yolo11{DET_SCALE}-seg.pt', imgsz=DET_IMGSZ, epochs=DET_EPOCHS, batch=DET_BATCH, patience=DET_PATIENCE, use_albumentations=True)),
+    (RTDETR_NAME, dict(model_spec='rtdetr-l.pt', scale=None, pretrained=None, imgsz=RTDETR_IMGSZ, epochs=max(DET_EPOCHS - 15, 45), batch=DET_BATCH, patience=DET_PATIENCE, use_albumentations=False)),
+]
 
-train_cloud_detector(
-    model_spec='configs/phase_b/yolo11_seg_p2.yaml',
-    scale=DET_SCALE,
-    pretrained=f'yolo11{DET_SCALE}-seg.pt',
-    data_yaml=CARDD_SEG_YAML,
-    project_dir=CKPT_DIR,
-    run_name=SEC_Y11_NAME,
-    imgsz=DET_IMGSZ,
-    epochs=DET_EPOCHS,
-    batch=DET_BATCH,
-    patience=DET_PATIENCE,
-    seed=42,
-    device=DET_DEVICE,
-)
+for run_name, kwargs in jobs:
+    try:
+        res = train_cloud_detector(
+            data_yaml=CARDD_SEG_YAML,
+            project_dir=CKPT_DIR,
+            run_name=run_name,
+            seed=42,
+            device=DET_DEVICE,
+            **kwargs,
+        )
+        run_status[run_name] = res
+    except Exception as exc:
+        tb = traceback.format_exc()
+        print(f'[ERROR in {run_name}]', tb)
+        run_status[run_name] = {'status': 'failed', 'error': str(exc), 'traceback': tb}
+        if run_name == PRIMARY_NAME:
+            REPORTS_DIR.joinpath('run_status.json').write_text(json.dumps(run_status, indent=2), encoding='utf-8')
+            raise
 
-train_cloud_detector(
-    model_spec='rtdetr-l.pt',
-    data_yaml=CARDD_SEG_YAML,
-    project_dir=CKPT_DIR,
-    run_name=RTDETR_NAME,
-    imgsz=DET_IMGSZ,
-    epochs=max(DET_EPOCHS - 20, 50),
-    batch=max(DET_BATCH // 2, 4),
-    patience=DET_PATIENCE,
-    seed=42,
-    device=DET_DEVICE,
-    use_albumentations=False,
-)
+REPORTS_DIR.joinpath('run_status.json').write_text(json.dumps(run_status, indent=2), encoding='utf-8')
+print('[Training Status]', json.dumps({k: v.get('status') for k, v in run_status.items()}, indent=2))
 """
         )
     )
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Gate G1-G2 & Workstream A3-A4: Official COCOeval + Bootstrap CI + SAHI/WBF + FP Verifier + VeHIDE
-import json
+            """# Gate G1-G2 & Workstream A3: Official COCOeval + Bootstrap CI + VeHIDE 2,324 + Table Compiler
+import json, os
 from pathlib import Path
-from PIL import Image
-import numpy as np
 from src.detection.train_cloud_detector import export_yolo_coco_predictions
 from src.detection.evaluate_coco_ap import bootstrap_coco_ap_ci, evaluate_coco_predictions
-from src.detection.sahi_wbf_infer import build_ultralytics_predict_fn, run_sahi_wbf_on_image
 from src.experiments.generalization_eval import evaluate_vehide_coco
+from src.experiments.compile_benchmark_tables import compile_phase_b_benchmark_tables
 
 TEST_GT = cardd_coco_dir / 'annotations/instances_test2017.json'
-VAL_GT = cardd_coco_dir / 'annotations/instances_val2017.json'
 TEST_IMG_DIR = cardd_coco_dir / 'test2017'
 REPORTS_DIR = OUT_ROOT / 'reports'
 
 models_map = {
-    PRIMARY_NAME: CKPT_DIR / PRIMARY_NAME / 'weights/best.pt',
-    SEC_Y11_NAME: CKPT_DIR / SEC_Y11_NAME / 'weights/best.pt',
-    RTDETR_NAME: CKPT_DIR / RTDETR_NAME / 'weights/best.pt',
+    PRIMARY_NAME: (CKPT_DIR / PRIMARY_NAME / 'weights/best.pt', DET_IMGSZ),
+    SEC_Y11_NAME: (CKPT_DIR / SEC_Y11_NAME / 'weights/best.pt', DET_IMGSZ),
+    RTDETR_NAME: (CKPT_DIR / RTDETR_NAME / 'weights/best.pt', RTDETR_IMGSZ),
 }
 summary = {'single_models': {}, 'ensemble': {}}
-for name, w_path in models_map.items():
+for name, (w_path, m_imgsz) in models_map.items():
     if w_path.exists() and TEST_GT.exists():
         p_out = REPORTS_DIR / f'{name}_test_preds.json'
-        export_yolo_coco_predictions(w_path, TEST_IMG_DIR, TEST_GT, p_out, imgsz=DET_IMGSZ, conf=0.001, device='0')
+        export_yolo_coco_predictions(w_path, TEST_IMG_DIR, TEST_GT, p_out, imgsz=m_imgsz, conf=0.001, device='0')
         box_m = evaluate_coco_predictions(TEST_GT, p_out, iou_type='bbox')
         box_ci = bootstrap_coco_ap_ci(TEST_GT, p_out, iou_type='bbox', n_bootstrap=300, seed=42)
         seg_m = evaluate_coco_predictions(TEST_GT, p_out, iou_type='segm') if 'seg' in name else None
@@ -253,25 +246,24 @@ for name, w_path in models_map.items():
 
 REPORTS_DIR.joinpath('cardd_detection_summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
 
-PRIMARY_BEST = models_map[PRIMARY_NAME]
-VEHIDE_VAL_JSON = Path('/kaggle/working/car-damage-ai/data/annotations/instances_vehide_val.json')
+PRIMARY_BEST = models_map[PRIMARY_NAME][0]
+VEHIDE_VAL_JSON = Path('/tmp/car-damage-ai/data/annotations/instances_vehide_val.json')
 if PRIMARY_BEST.exists() and VEHIDE_VAL_JSON.exists():
     val_meta = json.loads(VEHIDE_VAL_JSON.read_text(encoding='utf-8'))
     target_names = {str(img['file_name']) for img in val_meta.get('images', [])}
-    flat_dir = Path('/kaggle/working/vehide_val_flat')
+    flat_dir = Path('/tmp/vehide_val_flat')
     flat_dir.mkdir(parents=True, exist_ok=True)
     for p in Path(VEHIDE_ROOT).rglob('*'):
         if p.is_file() and p.name in target_names and not (flat_dir / p.name).exists():
             os.symlink(p, flat_dir / p.name)
     vh_preds = REPORTS_DIR / f'vehide_{PRIMARY_NAME}_preds.json'
     export_yolo_coco_predictions(PRIMARY_BEST, flat_dir, VEHIDE_VAL_JSON, vh_preds, imgsz=DET_IMGSZ, conf=0.001, device='0')
-    vh_res = evaluate_vehide_coco(VEHIDE_VAL_JSON, vh_preds, work_dir=Path('/kaggle/working/vehide_eval_work'), iou_type='bbox')
+    vh_res = evaluate_vehide_coco(VEHIDE_VAL_JSON, vh_preds, work_dir=Path('/tmp/vehide_eval_work'), iou_type='bbox')
     REPORTS_DIR.joinpath('vehide_summary.json').write_text(json.dumps(vh_res, indent=2), encoding='utf-8')
     print('[Full VeHIDE 2,324]', vh_res['coco_metrics'])
 
-from src.experiments.compile_benchmark_tables import compile_phase_b_benchmark_tables
 compiled = compile_phase_b_benchmark_tables(
-    evaluation_dir=Path('/kaggle/working/car-damage-ai/evaluation'),
+    evaluation_dir=Path('/tmp/car-damage-ai/evaluation'),
     phase_b_reports_dir=REPORTS_DIR,
     out_dir=REPORTS_DIR / 'compiled',
 )

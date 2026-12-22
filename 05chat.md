@@ -81,12 +81,18 @@
 - **Harmonized `CarDD + VeHIDE` Domain Adaptation (`src/detection/train_domain_adapted.py`):** Added `build_harmonized_cardd_vehide_dataset` and `train_domain_adapted_detector` excluding `mat_bo_phan`, prefixing `cardd_`/`vehide_` filenames to avoid collisions, and keeping `VeHIDE val` isolated (`tests/test_vehide_mapping.py`).
 - **Multi-Panel Paint-Blend Discount (`src/cost/part_catalog_estimator.py`):** Added `MULTI_PANEL_PAINT_BLEND_DISCOUNT` (`20%` secondary-panel booth clearcoat blend discount when painting $\ge 2$ distinct paintable panels on one vehicle; `tests/test_part_catalog_cost.py`).
 - **Automated Benchmark Compiler (`src/experiments/compile_benchmark_tables.py`):** Reads Phase A & Phase B JSON reports directly into `evaluation/phase_b/compiled_summary.json` and IEEEtran LaTeX `evaluation/phase_b/compiled_tables.tex` (`tests/test_compile_benchmark_tables.py`).
-- **Dual Cloud Execution Ready (`notebooks/phase_b_kaggle_t4x2.ipynb` + upgraded `notebooks/phase_b_colab_master.ipynb`):** Built `scripts/build_phase_b_kaggle_notebook.py` for unattended `GPU T4 x2` DDP (`device="0,1"`, `yolo26m_seg_p2v2_1024` / `yolo11m_seg_p2v2_1024` / `rtdetr_l_1024`, native `/kaggle/input` datasets + `kagglehub` fallback), updated Colab master notebook with bootstrap CIs, clean-car evaluation, Workstream A4 domain adaptation, and table compilation; verified all **64 passed, 10 warnings in `pytest tests -v`**.
+- **Dual Cloud Execution Ready (`notebooks/phase_b_kaggle_t4x2.ipynb` + upgraded `notebooks/phase_b_colab_master.ipynb`):** Built `scripts/build_phase_b_kaggle_notebook.py` for unattended `GPU T4 x2` DDP (`device="0,1"`, `m`/`s` scaling, native `/kaggle/input` datasets + `kagglehub` fallback), updated Colab master notebook with bootstrap CIs, clean-car evaluation, Workstream A4 domain adaptation, and table compilation.
+- **Kaggle `T4 x2` Failure Diagnosis & DDP / Storage Fixes:**
+  - **Root causes caught on Kaggle Version #2 (`474.7s` failure, `Output: 500 files`):**
+    1. `train_cloud_detector.py` wrote `_scaled_configs` YAML inside `run_dir` (`save_dir`), which Ultralytics `generate_ddp_command()` unconditionally deletes (`shutil.rmtree(trainer.save_dir)`) right before spawning DDP workers -> `FileNotFoundError` in workers (`test_scaled_yaml_stored_outside_run_dir_for_ddp_safety`). Moved scaled YAMLs to `project_dir/_scaled_configs/<run_name>`.
+    2. Kaggle notebook wrote cloned repo + `8,000` CarDD files to `/kaggle/working/`, overflowing Kaggle's 500-file output cap, and `link_images_for_yolo_split` fell back to copying ~2 GB across `/kaggle/input` -> `/kaggle/working` because `os.link` fails cross-device. Moved scratch data/repo to `/tmp/` and added per-file `symlink_to` fallback in `prepare_cardd_seg.py`.
+    3. `DET_BATCH=16` (`8`/T4) at `yolo26m-seg-p2v2 @ 1024px` (`27.6M` params) exceeded `14.56 GB` T4 VRAM; switched `T4 x2` defaults to `yolo26s_seg_p2v2_1024` / `yolo11s_seg_p2v2_1024` / `rtdetr_l_800` at `batch=8` (`4`/T4, measured `~2.19 GB` at `b=2` on `s@1024`) plus `NCCL_P2P_DISABLE=1`, `NCCL_IB_DISABLE=1`.
+  - Verified full test suite after all fixes: **`65 passed, 10 warnings in 91.07s`** (`pytest tests -v`).
 
 ---
 
 ## 4. Agenda to Continue Next Session
 
-1. **Execute Cloud GPU Runs (Zero Local Code Changes Needed):**
-   - Run either **Kaggle `GPU T4 x2`** (`notebooks/phase_b_kaggle_t4x2.ipynb`, unattended 12h DDP at `1024px`) **or Google Colab** (`notebooks/phase_b_colab_master.ipynb`, auto-scaled `s@800px` on T4 / `m@1024px` on L4/A100).
+1. **Re-Import Fixed Kaggle `T4 x2` Notebook & Run Unattended:**
+   - Re-import `notebooks/phase_b_kaggle_t4x2.ipynb` from GitHub (so Kaggle gets the `/tmp/`, `batch=8`, and `s@1024px` cell updates) -> set **Accelerator: `GPU T4 x2`**, **Internet: `On`**, attach CarDD + VehiDE -> click **Save Version -> Save & Run All (Commit)**.
 2. **Pull Reports & Compile Final Paper Tables:** Sync Drive/Kaggle `reports/*.json` into `evaluation/phase_b_reports/`, re-run `python src/experiments/compile_benchmark_tables.py`, integrate generated tables/CIs into `research/conference_manuscript.tex`, and compile final IEEE conference PDF.

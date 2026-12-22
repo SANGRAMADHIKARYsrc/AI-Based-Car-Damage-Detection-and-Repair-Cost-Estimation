@@ -79,3 +79,40 @@ def test_run_completion_marker_lifecycle(tmp_path: Path):
 
     mark_run_complete(run_dir)
     assert is_run_complete(run_dir) is True
+
+
+def test_scaled_yaml_stored_outside_run_dir_for_ddp_safety(tmp_path: Path, monkeypatch):
+    import shutil
+    import ultralytics
+    from src.detection.train_cloud_detector import train_cloud_detector
+
+    captured = {}
+
+    class _DummyYOLO:
+        def __init__(self, spec):
+            captured["model_spec"] = Path(spec)
+
+        def load(self, _pretrained):
+            return self
+
+        def train(self, **kwargs):
+            # Simulate Ultralytics DDP generate_ddp_command deleting save_dir before worker spawn
+            run_dir = Path(kwargs["project"]) / kwargs["name"]
+            run_dir.mkdir(parents=True, exist_ok=True)
+            shutil.rmtree(run_dir)
+            assert captured["model_spec"].exists(), "Scaled YAML was deleted inside run_dir!"
+            (run_dir / "weights").mkdir(parents=True, exist_ok=True)
+            (run_dir / "weights" / "best.pt").write_bytes(b"ok")
+            return type("Res", (), {"save_dir": str(run_dir)})()
+
+    monkeypatch.setattr(ultralytics, "YOLO", _DummyYOLO)
+    proj_dir = tmp_path / "proj"
+    train_cloud_detector(
+        model_spec=str(REPO_ROOT / "configs/phase_b/yolo26_seg_p2.yaml"),
+        scale="s",
+        data_yaml=tmp_path / "data.yaml",
+        project_dir=proj_dir,
+        run_name="yolo26s_seg_p2v2_1024",
+    )
+    run_dir = proj_dir / "yolo26s_seg_p2v2_1024"
+    assert run_dir not in captured["model_spec"].parents

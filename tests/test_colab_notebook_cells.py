@@ -39,6 +39,12 @@ def test_colab_notebook_code_syntax_and_stale_module_guard():
         assert "reset" in cell1 and "origin/main" in cell1
         assert "sys.modules" in cell1
 
+    kaggle_nb = json.loads((REPO_ROOT / "notebooks" / "phase_b_kaggle_t4x2.ipynb").read_text(encoding="utf-8"))
+    k_cells = "\n".join("".join(c["source"]) for c in kaggle_nb["cells"] if c["cell_type"] == "code")
+    assert "/kaggle/working/cardd_yolo_seg" not in k_cells
+    assert "/tmp/cardd_yolo_seg" in k_cells
+    assert "/tmp/car-damage-ai" in k_cells
+
 
 def test_converted_yolo_seg_loads_in_ultralytics_dataset(tmp_path: Path):
     from ultralytics.data.dataset import YOLODataset

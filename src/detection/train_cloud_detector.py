@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -210,7 +211,9 @@ def train_cloud_detector(
 
     spec_path = Path(model_spec)
     if scale and spec_path.suffix == ".yaml" and spec_path.exists():
-        spec_path = build_scaled_model_yaml(spec_path, scale=scale, out_dir=run_dir)
+        # Store scaled YAML outside run_dir so Ultralytics DDP shutil.rmtree(save_dir) never deletes it
+        scaled_cfg_dir = Path(project_dir) / "_scaled_configs" / run_name
+        spec_path = build_scaled_model_yaml(spec_path, scale=scale, out_dir=scaled_cfg_dir)
         model_spec = str(spec_path)
 
     model = YOLO(model_spec)
@@ -237,6 +240,9 @@ def train_cloud_detector(
     }
     if device is not None:
         train_kwargs["device"] = device
+        if "," in str(device):
+            os.environ.setdefault("NCCL_P2P_DISABLE", "1")
+            os.environ.setdefault("NCCL_IB_DISABLE", "1")
     if use_albumentations:
         train_kwargs["augmentations"] = build_phase_b_augmentations(p=0.25)
 
