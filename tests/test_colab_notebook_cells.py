@@ -44,6 +44,8 @@ def test_colab_notebook_code_syntax_and_stale_module_guard():
     assert "/kaggle/working/cardd_yolo_seg" not in k_cells
     assert "/tmp/cardd_yolo_seg" in k_cells
     assert "/tmp/car-damage-ai" in k_cells
+    assert "kagglehub.dataset_download" not in k_cells
+    assert "download_kaggle_dataset_zip" in k_cells
 
 
 def test_converted_yolo_seg_loads_in_ultralytics_dataset(tmp_path: Path):

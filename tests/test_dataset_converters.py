@@ -129,3 +129,28 @@ def test_link_images_for_yolo_split_keeps_labels_sibling_path(tmp_path: Path):
     assert resolved_img.parent == dst_images.resolve()
     lbl_resolved = Path(img2label_paths([str(resolved_img)])[0])
     assert lbl_resolved.exists()
+
+
+def test_download_kaggle_dataset_zip_streams_and_cleans_zip(tmp_path: Path, monkeypatch):
+    import io
+    import urllib.request
+    import zipfile
+    from src.utils.prepare_cardd_seg import download_kaggle_dataset_zip
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("CarDD_COCO/annotations/instances_train2017.json", '{"images":[],"annotations":[]}')
+    zip_bytes = buf.getvalue()
+
+    class _FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            self.close()
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=120: _FakeResp(zip_bytes))
+    extract_dir = tmp_path / "dl_cardd"
+    out = download_kaggle_dataset_zip("nasimetemadi/car-damage-detection", extract_dir)
+    assert out == extract_dir
+    assert (extract_dir / "CarDD_COCO/annotations/instances_train2017.json").exists()
+    assert not list(tmp_path.glob("*.zip"))

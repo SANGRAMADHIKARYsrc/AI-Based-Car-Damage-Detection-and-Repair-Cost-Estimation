@@ -87,7 +87,8 @@
     1. `train_cloud_detector.py` wrote `_scaled_configs` YAML inside `run_dir` (`save_dir`), which Ultralytics `generate_ddp_command()` unconditionally deletes (`shutil.rmtree(trainer.save_dir)`) right before spawning DDP workers -> `FileNotFoundError` in workers (`test_scaled_yaml_stored_outside_run_dir_for_ddp_safety`). Moved scaled YAMLs to `project_dir/_scaled_configs/<run_name>`.
     2. Kaggle notebook wrote cloned repo + `8,000` CarDD files to `/kaggle/working/`, overflowing Kaggle's 500-file output cap, and `link_images_for_yolo_split` fell back to copying ~2 GB across `/kaggle/input` -> `/kaggle/working` because `os.link` fails cross-device. Moved scratch data/repo to `/tmp/` and added per-file `symlink_to` fallback in `prepare_cardd_seg.py`.
     3. `DET_BATCH=16` (`8`/T4) at `yolo26m-seg-p2v2 @ 1024px` (`27.6M` params) exceeded `14.56 GB` T4 VRAM; switched `T4 x2` defaults to `yolo26s_seg_p2v2_1024` / `yolo11s_seg_p2v2_1024` / `rtdetr_l_800` at `batch=8` (`4`/T4, measured `~2.19 GB` at `b=2` on `s@1024`) plus `NCCL_P2P_DISABLE=1`, `NCCL_IB_DISABLE=1`.
-  - Verified full test suite after all fixes: **`65 passed, 10 warnings in 91.07s`** (`pytest tests -v`).
+    4. `notebookdba60f70f4` Version #1 exposed `BackendError: New Datasets cannot be attached in non-interactive sessions` from `kagglehub.dataset_download()` when `nasimetemadi/car-damage-detection` COCO files weren't attached via `+ Add Input`. Replaced `kagglehub.dataset_download()` in `phase_b_kaggle_t4x2.ipynb` with `download_kaggle_dataset_zip()` (`https://www.kaggle.com/api/v1/datasets/download/<slug>` HTTP ZIP streaming into `/tmp/` with `.zip` cleanup; `test_download_kaggle_dataset_zip_streams_and_cleans_zip`).
+  - Verified full test suite after all fixes: **`66 passed, 11 warnings in 79.29s`** (`pytest tests -v`).
 
 ---
 

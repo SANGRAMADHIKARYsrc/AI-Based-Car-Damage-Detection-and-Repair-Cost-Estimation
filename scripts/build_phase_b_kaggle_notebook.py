@@ -108,10 +108,9 @@ print('[Kaggle Session 0]', json.dumps(env_info, indent=2))
 
     cells.append(
         nbf.v4.new_code_cell(
-            """# Gate G0: Mount Native /kaggle/input Datasets to /tmp (Zero /working Output Bloat) & Convert Polygons
+            """# Gate G0: Mount Native /kaggle/input Datasets or Stream Public HTTP Archive to /tmp
 import importlib, json, os, sys, yaml
 from pathlib import Path
-import kagglehub
 
 if str(Path('/tmp/car-damage-ai')) not in sys.path:
     sys.path.insert(0, '/tmp/car-damage-ai')
@@ -119,16 +118,22 @@ import src.utils.prepare_cardd_seg as _prep_cardd
 importlib.reload(_prep_cardd)
 CARDD_CLASSES = _prep_cardd.CARDD_CLASSES
 convert_cardd_coco_to_yolo_seg = _prep_cardd.convert_cardd_coco_to_yolo_seg
+download_kaggle_dataset_zip = _prep_cardd.download_kaggle_dataset_zip
 link_images_for_yolo_split = _prep_cardd.link_images_for_yolo_split
 
+input_root = Path('/kaggle/input')
+if input_root.exists():
+    print('[Kaggle Input Dirs]', [p.name for p in sorted(input_root.iterdir())])
+
 def _locate_cardd():
-    root = Path('/kaggle/input')
-    if root.exists():
-        matches = sorted(root.rglob('instances_train2017.json'))
+    if input_root.exists():
+        matches = sorted(input_root.rglob('instances_train2017.json'))
         if matches:
             return matches[0].parent.parent
-    dl = Path(kagglehub.dataset_download('nasimetemadi/car-damage-detection'))
+    dl = download_kaggle_dataset_zip('nasimetemadi/car-damage-detection', Path('/tmp/cardd_raw'))
     matches = sorted(dl.rglob('instances_train2017.json'))
+    if not matches:
+        raise FileNotFoundError(f'instances_train2017.json not found in {dl}')
     return matches[0].parent.parent
 
 cardd_coco_dir = _locate_cardd()
@@ -160,10 +165,14 @@ data_seg_cfg = {
 (yolo_seg_root / 'data_seg.yaml').write_text(yaml.safe_dump(data_seg_cfg, sort_keys=False))
 
 def _locate_vehide():
-    for cand in sorted(Path('/kaggle/input').glob('*vehide*')):
-        if cand.exists():
-            return cand
-    return Path(kagglehub.dataset_download('hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection'))
+    if input_root.exists():
+        for cand in sorted(input_root.glob('*vehide*')):
+            if cand.exists() and any(cand.rglob('*.jpg')):
+                return cand
+    return download_kaggle_dataset_zip(
+        'hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection',
+        Path('/tmp/vehide_raw'),
+    )
 
 VEHIDE_ROOT = _locate_vehide()
 print('VehiDE root:', VEHIDE_ROOT)

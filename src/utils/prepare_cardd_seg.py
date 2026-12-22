@@ -200,6 +200,39 @@ def link_images_for_yolo_split(src_images_dir: Path, dst_images_dir: Path) -> in
     return count
 
 
+def download_kaggle_dataset_zip(
+    dataset_slug: str,
+    extract_dir: Path,
+    force: bool = False,
+) -> Path:
+    """Stream-download a public Kaggle dataset ZIP directly via HTTP (works in non-interactive commits)."""
+    import shutil
+    import urllib.request
+    import zipfile
+
+    out_dir = Path(extract_dir)
+    if out_dir.exists() and any(out_dir.iterdir()) and not force:
+        return out_dir
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    slug_clean = dataset_slug.strip().strip("/")
+    url = f"https://www.kaggle.com/api/v1/datasets/download/{slug_clean}"
+    zip_path = out_dir.parent / f"._{out_dir.name}.zip"
+
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        print(f"Downloading public Kaggle archive: {url}")
+        with urllib.request.urlopen(req, timeout=120) as resp, zip_path.open("wb") as fout:
+            shutil.copyfileobj(resp, fout, length=8 * 1024 * 1024)
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            zf.extractall(out_dir)
+    finally:
+        if zip_path.exists():
+            zip_path.unlink()
+
+    return out_dir
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Convert CarDD COCO polygons to YOLO-seg labels.")
     parser.add_argument("--coco-json", type=Path, required=True)
