@@ -11,8 +11,10 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from src.detection.evaluate_coco_ap import (
+    bootstrap_coco_ap_ci,
     evaluate_clean_car_negatives,
     evaluate_coco_predictions,
+    paired_bootstrap_coco_diff_ci,
 )
 
 
@@ -82,3 +84,46 @@ def test_clean_car_negative_benchmark(tmp_path: Path):
     assert res["clean_images_with_zero_fp"] == 3
     assert res["specificity"] == 0.75
     assert res["false_positives_per_image"] == 0.5
+
+
+def test_bootstrap_and_paired_coco_ap_ci(tmp_path: Path):
+    gt = {
+        "images": [
+            {"id": 1, "file_name": "i1.jpg", "width": 200, "height": 200},
+            {"id": 2, "file_name": "i2.jpg", "width": 200, "height": 200},
+            {"id": 3, "file_name": "i3.jpg", "width": 200, "height": 200},
+        ],
+        "categories": [{"id": 1, "name": "dent"}],
+        "annotations": [
+            {"id": 1, "image_id": 1, "category_id": 1, "bbox": [20.0, 20.0, 60.0, 60.0], "area": 3600.0, "iscrowd": 0},
+            {"id": 2, "image_id": 2, "category_id": 1, "bbox": [30.0, 30.0, 70.0, 70.0], "area": 4900.0, "iscrowd": 0},
+            {"id": 3, "image_id": 3, "category_id": 1, "bbox": [40.0, 40.0, 80.0, 80.0], "area": 6400.0, "iscrowd": 0},
+        ],
+    }
+    gt_path = tmp_path / "gt3.json"
+    gt_path.write_text(json.dumps(gt), encoding="utf-8")
+
+    # Strong model hits all 3 boxes cleanly; weak model hits only 1 box
+    strong_preds = [
+        {"image_id": 1, "category_id": 1, "bbox": [20.0, 20.0, 60.0, 60.0], "score": 0.95},
+        {"image_id": 2, "category_id": 1, "bbox": [30.0, 30.0, 70.0, 70.0], "score": 0.92},
+        {"image_id": 3, "category_id": 1, "bbox": [40.0, 40.0, 80.0, 80.0], "score": 0.90},
+    ]
+    weak_preds = [
+        {"image_id": 1, "category_id": 1, "bbox": [20.0, 20.0, 60.0, 60.0], "score": 0.90},
+    ]
+    strong_path = tmp_path / "strong.json"
+    weak_path = tmp_path / "weak.json"
+    strong_path.write_text(json.dumps(strong_preds), encoding="utf-8")
+    weak_path.write_text(json.dumps(weak_preds), encoding="utf-8")
+
+    ci_res = bootstrap_coco_ap_ci(gt_path, weak_path, iou_type="bbox", n_bootstrap=40, seed=42)
+    assert 0.0 <= ci_res["AP"]["ci95_low"] <= ci_res["AP"]["point"] <= ci_res["AP"]["ci95_high"] <= 1.0
+    assert 0.0 <= ci_res["AP50"]["ci95_low"] <= ci_res["AP50"]["point"] <= ci_res["AP50"]["ci95_high"] <= 1.0
+
+    diff_res = paired_bootstrap_coco_diff_ci(
+        gt_path, baseline_pred_json=weak_path, candidate_pred_json=strong_path, iou_type="bbox", n_bootstrap=40, seed=42
+    )
+    assert diff_res["AP"]["delta_point"] > 0.0
+    assert diff_res["AP50"]["delta_point"] > 0.0
+    assert diff_res["AP"]["ci95_low"] >= 0.0

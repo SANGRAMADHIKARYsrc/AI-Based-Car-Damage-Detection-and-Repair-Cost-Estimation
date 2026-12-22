@@ -143,6 +143,7 @@ TIER_STATIC_MULTIPLIER: Dict[str, float] = {
 }
 
 GST_RATE = 0.18
+MULTI_PANEL_PAINT_BLEND_DISCOUNT = 0.20
 
 
 def _clean_text(value: Any) -> str:
@@ -604,9 +605,18 @@ class PartCatalogCostEstimator:
             "labour_rate_inr_per_hour": labour_rate,
             "labour_cost_inr": labour_cost_inr,
             "paint_material_cost_inr": paint_cost_inr,
+            "paint_blend_discount_inr": 0.0,
             "other_charges_inr": other_charges_inr,
             "tax_inr": tax_inr,
             "estimated_total_repair_cost_inr": total_inr,
+            "_csv_total_override": bool(
+                row_override is not None
+                and lookup["price_source"] == "exact_make_model"
+                and (
+                    (_safe_float(row_override.get("paint_material_cost_inr")) is not None)
+                    or (_safe_float(row_override.get("estimated_total_repair_cost_inr")) or 0.0) > 0
+                )
+            ),
         }
 
     def estimate_damage_cost_inr(
@@ -639,6 +649,7 @@ class PartCatalogCostEstimator:
                     "parts_total_inr": 0.0,
                     "labour_total_inr": 0.0,
                     "paint_total_inr": 0.0,
+                    "paint_blend_discount_total_inr": 0.0,
                     "other_charges_inr": 0.0,
                     "tax_gst_inr": 0.0,
                 },
@@ -679,9 +690,37 @@ class PartCatalogCostEstimator:
             )
 
         part_wise_costs = [p for p in part_results if p is not None]
+
+        # Multi-panel paint-blend discount: painting >=2 distinct panels in one booth visit shares clearcoat/prep
+        paintable_indices = [
+            idx
+            for idx, p in enumerate(part_wise_costs)
+            if p["paint_material_cost_inr"] > 0.0 and not p.pop("_csv_total_override", False)
+        ]
+        for p in part_wise_costs:
+            p.pop("_csv_total_override", None)
+
+        distinct_paint_comps = {part_wise_costs[idx]["component"] for idx in paintable_indices}
+        if len(distinct_paint_comps) >= 2:
+            # Keep the highest paint-cost panel at 100%; discount secondary distinct panels by 20%
+            primary_idx = max(paintable_indices, key=lambda i: part_wise_costs[i]["paint_material_cost_inr"])
+            for idx in paintable_indices:
+                if idx == primary_idx:
+                    continue
+                p = part_wise_costs[idx]
+                discount = round(p["paint_material_cost_inr"] * MULTI_PANEL_PAINT_BLEND_DISCOUNT, 2)
+                if discount <= 0.0:
+                    continue
+                p["paint_blend_discount_inr"] = discount
+                p["paint_material_cost_inr"] = round(p["paint_material_cost_inr"] - discount, 2)
+                subtotal = p["part_cost_inr"] + p["labour_cost_inr"] + p["paint_material_cost_inr"] + p["other_charges_inr"]
+                p["tax_inr"] = round(subtotal * GST_RATE, 2)
+                p["estimated_total_repair_cost_inr"] = round(subtotal + p["tax_inr"], 2)
+
         parts_total = round(sum(p["part_cost_inr"] for p in part_wise_costs), 2)
         labour_total = round(sum(p["labour_cost_inr"] for p in part_wise_costs), 2)
         paint_total = round(sum(p["paint_material_cost_inr"] for p in part_wise_costs), 2)
+        blend_discount_total = round(sum(p["paint_blend_discount_inr"] for p in part_wise_costs), 2)
         other_total = round(sum(p["other_charges_inr"] for p in part_wise_costs), 2)
         tax_total = round(sum(p["tax_inr"] for p in part_wise_costs), 2)
         grand_total = round(sum(p["estimated_total_repair_cost_inr"] for p in part_wise_costs), 2)
@@ -711,6 +750,7 @@ class PartCatalogCostEstimator:
                 "parts_total_inr": parts_total,
                 "labour_total_inr": labour_total,
                 "paint_total_inr": paint_total,
+                "paint_blend_discount_total_inr": blend_discount_total,
                 "other_charges_inr": other_total,
                 "tax_gst_inr": tax_total,
             },

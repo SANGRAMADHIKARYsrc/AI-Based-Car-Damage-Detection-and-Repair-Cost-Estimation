@@ -75,12 +75,18 @@
   - Updated `configs/phase_b/yolo11_seg_p2.yaml` and `configs/phase_b/yolo26_seg_p2.yaml` to P2-enriched `[22, 25, 28]` (`Segment`/`Segment26`), restoring stride-4 prototypes (`(64, 64)` at `256px`), preserving PANet `P2/4 -> P3/8` fusion, and cutting T4 per-epoch runtime; enforced via `tests/test_cloud_detector_configs.py`.
 - **Upgraded Colab Pipeline (`p2v2`) & Local Verification:** Updated `scripts/build_phase_b_colab_notebook.py` (`yolo26s_seg_p2v2_800` on T4 `< 20 GB`, `yolo26m_seg_p2v2_1024` on L4/A100 `>= 20 GB` so Drive won't resume the old `p2` checkpoint), regenerated `notebooks/phase_b_colab_master.ipynb`, and passed the full suite (`59 passed, 10 warnings` in `pytest tests -v`).
 
+### D. Remaining Phase B Code Deliverables, Kaggle `T4 x2` DDP Notebook & Table Compiler
+- **Image-Level Bootstrap 95% CIs (`src/detection/evaluate_coco_ap.py`):** Added `bootstrap_coco_ap_ci` and `paired_bootstrap_coco_diff_ci` via `COCOeval.evalImgs` resampling (`tests/test_coco_evaluator.py`).
+- **CDDM Multi-View Trainer & Evaluator (`src/multiview/evaluate_cddm.py`, `src/multiview/train_cddm_fusion.py`):** Built `build_cddm_yolo_seg_from_coco` (`car_id`-disjoint), paired branch trainer, and `evaluate_cddm_multiview_predictions` comparing `distant_only`, `score_fused`, and confidence-gated `homography_gated` modes (`tests/test_cddm_alignment.py`).
+- **Harmonized `CarDD + VeHIDE` Domain Adaptation (`src/detection/train_domain_adapted.py`):** Added `build_harmonized_cardd_vehide_dataset` and `train_domain_adapted_detector` excluding `mat_bo_phan`, prefixing `cardd_`/`vehide_` filenames to avoid collisions, and keeping `VeHIDE val` isolated (`tests/test_vehide_mapping.py`).
+- **Multi-Panel Paint-Blend Discount (`src/cost/part_catalog_estimator.py`):** Added `MULTI_PANEL_PAINT_BLEND_DISCOUNT` (`20%` secondary-panel booth clearcoat blend discount when painting $\ge 2$ distinct paintable panels on one vehicle; `tests/test_part_catalog_cost.py`).
+- **Automated Benchmark Compiler (`src/experiments/compile_benchmark_tables.py`):** Reads Phase A & Phase B JSON reports directly into `evaluation/phase_b/compiled_summary.json` and IEEEtran LaTeX `evaluation/phase_b/compiled_tables.tex` (`tests/test_compile_benchmark_tables.py`).
+- **Dual Cloud Execution Ready (`notebooks/phase_b_kaggle_t4x2.ipynb` + upgraded `notebooks/phase_b_colab_master.ipynb`):** Built `scripts/build_phase_b_kaggle_notebook.py` for unattended `GPU T4 x2` DDP (`device="0,1"`, `yolo26m_seg_p2v2_1024` / `yolo11m_seg_p2v2_1024` / `rtdetr_l_1024`, native `/kaggle/input` datasets + `kagglehub` fallback), updated Colab master notebook with bootstrap CIs, clean-car evaluation, Workstream A4 domain adaptation, and table compilation; verified all **64 passed, 10 warnings in `pytest tests -v`**.
+
 ---
 
 ## 4. Agenda to Continue Next Session
 
-1. **Re-run Clean `p2v2` Detection Training on Cloud GPU (Colab or Kaggle T4 x2):**
-   - Run the regenerated `notebooks/phase_b_colab_master.ipynb` (`yolo26s_seg_p2v2_800` on T4 or `yolo26m_seg_p2v2_1024` on L4/A100) so `Box` and `Mask` AP both train cleanly end-to-end without the stride-2 proto bug.
-   - Optionally add `notebooks/phase_b_kaggle_t4x2.ipynb` for dual-T4 unattended DDP runs if Colab session limits interrupt before `60` epochs.
-2. **Complete Workstreams A & B1:** Score single detectors + `SAHI+WBF` ensemble under official COCO Box/Mask AP (`evaluate_coco_ap.py`), run 7-class `SobelFPVerifier` E2E kill-switch on CarDD, and run full `2,324`-image `VeHIDE` COCO evaluation.
-3. **Update Paper & Final Verification:** Export verified Phase B tables into `research/conference_manuscript.tex` (base-paper comparisons + Phase A → Phase B deltas) and compile final IEEE conference PDF.
+1. **Execute Cloud GPU Runs (Zero Local Code Changes Needed):**
+   - Run either **Kaggle `GPU T4 x2`** (`notebooks/phase_b_kaggle_t4x2.ipynb`, unattended 12h DDP at `1024px`) **or Google Colab** (`notebooks/phase_b_colab_master.ipynb`, auto-scaled `s@800px` on T4 / `m@1024px` on L4/A100).
+2. **Pull Reports & Compile Final Paper Tables:** Sync Drive/Kaggle `reports/*.json` into `evaluation/phase_b_reports/`, re-run `python src/experiments/compile_benchmark_tables.py`, integrate generated tables/CIs into `research/conference_manuscript.tex`, and compile final IEEE conference PDF.

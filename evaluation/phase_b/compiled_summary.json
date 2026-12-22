@@ -1,0 +1,42 @@
+{
+  "baselines": {
+    "cardd_yolov8n": {
+      "mAP50": 0.6493524361941598,
+      "mAP50_95": 0.4924670586297436,
+      "crack_AP": 0.1362,
+      "fps": 76.4
+    },
+    "severity_ce": {
+      "accuracy": 0.6204,
+      "macro_f1": 0.6259,
+      "qwk": 0.5951,
+      "ordinal_mae": 0.4163,
+      "extreme_error_rate": 0.0367
+    },
+    "severity_coral": {
+      "accuracy": 0.7061,
+      "macro_f1": 0.7045,
+      "qwk": 0.7354,
+      "ordinal_mae": 0.3143,
+      "extreme_error_rate": 0.0204
+    },
+    "component_heuristic": {
+      "accuracy": 0.8733,
+      "macro_f1": 0.8477
+    },
+    "cost_catboost_cqr": {
+      "mae_mean": 4663.74,
+      "mae_sd": 1.31,
+      "raw_picp_pct": 86.62,
+      "cqr_picp_pct": 90.17
+    }
+  },
+  "phase_b": {
+    "detection_single_models": {},
+    "detection_ensemble": {},
+    "fp_verifier_killswitch": {},
+    "severity": {},
+    "vehide": {},
+    "cddm": {}
+  }
+}

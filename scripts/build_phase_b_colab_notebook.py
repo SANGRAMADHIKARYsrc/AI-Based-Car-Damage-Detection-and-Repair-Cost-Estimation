@@ -312,7 +312,11 @@ from pathlib import Path
 from PIL import Image
 import numpy as np
 from src.detection.train_cloud_detector import export_yolo_coco_predictions
-from src.detection.evaluate_coco_ap import evaluate_coco_predictions
+from src.detection.evaluate_coco_ap import (
+    bootstrap_coco_ap_ci,
+    evaluate_clean_car_negatives,
+    evaluate_coco_predictions,
+)
 from src.detection.sahi_wbf_infer import build_ultralytics_predict_fn, run_sahi_wbf_on_image
 
 VAL_GT = cardd_coco_dir / 'annotations/instances_val2017.json'
@@ -331,9 +335,28 @@ for name, weights_path in single_models.items():
         pred_out = Path(f'{DRIVE_ROOT}/reports/{name}_test_preds.json')
         export_yolo_coco_predictions(weights_path, TEST_IMG_DIR, TEST_GT, pred_out, imgsz=DET_IMGSZ, conf=0.001)
         box_m = evaluate_coco_predictions(TEST_GT, pred_out, iou_type='bbox')
+        box_ci = bootstrap_coco_ap_ci(TEST_GT, pred_out, iou_type='bbox', n_bootstrap=300, seed=42)
         seg_m = evaluate_coco_predictions(TEST_GT, pred_out, iou_type='segm') if 'seg' in name else None
-        report_table['single_models'][name] = {'bbox': box_m, 'segm': seg_m}
+        seg_ci = bootstrap_coco_ap_ci(TEST_GT, pred_out, iou_type='segm', n_bootstrap=300, seed=42) if 'seg' in name else None
+        report_table['single_models'][name] = {'bbox': box_m, 'bbox_ci95': box_ci, 'segm': seg_m, 'segm_ci95': seg_ci}
         print(f'[Single {name}] Box AP={box_m["AP"]:.4f} AP50={box_m["AP50"]:.4f} AP_S={box_m["AP_S"]:.4f}')
+
+# Optional Clean-Car Negative Benchmark (CarDD Section V-G undamaged set if present)
+clean_dir = _find_first_existing([
+    Path(cardd_source) / 'clean_images',
+    Path(cardd_coco_dir) / 'clean_images',
+    Path(f'{DRIVE_ROOT}/datasets/CarDD_clean'),
+])
+if clean_dir is not None and (CKPT_DIR / PRIMARY_NAME / 'weights/best.pt').exists():
+    from ultralytics import YOLO as _YOLO_CLEAN
+    _clean_mdl = _YOLO_CLEAN(str(CKPT_DIR / PRIMARY_NAME / 'weights/best.pt'))
+    fp_counts = {}
+    for _cp in sorted(Path(clean_dir).rglob('*')):
+        if _cp.is_file() and _cp.suffix.lower() in ('.jpg', '.jpeg', '.png'):
+            _r = _clean_mdl.predict(str(_cp), imgsz=DET_IMGSZ, conf=0.25, verbose=False)[0]
+            fp_counts[_cp.name] = len(_r.boxes) if _r.boxes is not None else 0
+    report_table['clean_car_negatives'] = evaluate_clean_car_negatives(clean_dir, fp_counts)
+    print('[Gate G1 Clean Cars]', report_table['clean_car_negatives'])
 
 # Tune SAHI+WBF strictly on VAL before running ONCE on TEST
 avail_weights = [w for w in single_models.values() if w.exists()]
@@ -533,6 +556,56 @@ else:
 
     cells.append(
         nbf.v4.new_code_cell(
+            """# Workstream A4: CarDD + VeHIDE Multi-Domain Fine-Tuning (Excludes mat_bo_phan, Zero Val Leakage)
+from pathlib import Path
+import json
+from src.detection.train_domain_adapted import train_domain_adapted_detector
+from src.detection.train_cloud_detector import export_yolo_coco_predictions
+from src.detection.evaluate_coco_ap import evaluate_coco_predictions
+from src.experiments.generalization_eval import evaluate_vehide_coco
+
+VEHIDE_TRAIN_JSON = Path('/content/car-damage-ai/data/annotations/instances_vehide_train.json')
+VEHIDE_VAL_JSON = Path('/content/car-damage-ai/data/annotations/instances_vehide_val.json')
+JOINT_RUN = f'{PRIMARY_NAME}_cardd_vehide'
+JOINT_BEST = CKPT_DIR / JOINT_RUN / 'weights/best.pt'
+
+if VEHIDE_TRAIN_JSON.exists() and VEHIDE_ROOT is not None and (Path('/content/cardd_yolo_seg/train/images')).exists():
+    da_res = train_domain_adapted_detector(
+        cardd_yolo_root=Path('/content/cardd_yolo_seg'),
+        vehide_train_json=VEHIDE_TRAIN_JSON,
+        vehide_train_images_dir=Path(VEHIDE_ROOT),
+        joint_dataset_dir=Path('/content/cardd_vehide_joint_seg'),
+        project_dir=CKPT_DIR,
+        run_name=JOINT_RUN,
+        model_spec='configs/phase_b/yolo26_seg_p2.yaml',
+        scale=DET_SCALE,
+        pretrained=DET_PRETRAINED_Y26,
+        imgsz=DET_IMGSZ,
+        epochs=max(DET_EPOCHS - 15, 45),
+        batch=DET_BATCH,
+        patience=12,
+        seed=42,
+    )
+    print('[Domain Adaptation Dataset & Training]', da_res['dataset'])
+    if JOINT_BEST.exists() and cardd_coco_dir is not None:
+        TEST_GT = cardd_coco_dir / 'annotations/instances_test2017.json'
+        cd_pred = Path(f'{DRIVE_ROOT}/reports/{JOINT_RUN}_cardd_test_preds.json')
+        export_yolo_coco_predictions(JOINT_BEST, cardd_coco_dir / 'test2017', TEST_GT, cd_pred, imgsz=DET_IMGSZ, conf=0.001)
+        cd_box = evaluate_coco_predictions(TEST_GT, cd_pred, iou_type='bbox')
+        vh_pred = Path(f'{DRIVE_ROOT}/reports/{JOINT_RUN}_vehide_val_preds.json')
+        export_yolo_coco_predictions(JOINT_BEST, Path('/content/vehide_val_flat'), VEHIDE_VAL_JSON, vh_pred, imgsz=DET_IMGSZ, conf=0.001)
+        vh_da = evaluate_vehide_coco(VEHIDE_VAL_JSON, vh_pred, work_dir=Path('/content/vehide_da_eval'), iou_type='bbox')
+        Path(f'{DRIVE_ROOT}/reports/domain_adapted_summary.json').write_text(
+            json.dumps({'cardd_test_box': cd_box, 'vehide_val_eval': vh_da}, indent=2), encoding='utf-8'
+        )
+        print('[Domain Adapted CarDD Test Box]', cd_box)
+        print('[Domain Adapted VeHIDE Val]', vh_da['coco_metrics'])
+"""
+        )
+    )
+
+    cells.append(
+        nbf.v4.new_code_cell(
             """# Workstream C & D: CDDM Multi-View Fusion, Panel-Mask Overlap S(i,k), ResidualCatalogPricer
 import json
 from pathlib import Path
@@ -541,6 +614,7 @@ from src.utils.prepare_cddm import prepare_cddm_splits
 from src.multiview.cddm_fusion import estimate_view_homography, fuse_multiview_predictions
 from src.component.identifier import assign_panels_by_mask_overlap
 from src.cost.residual_pricing import ResidualCatalogPricer
+from src.experiments.compile_benchmark_tables import compile_phase_b_benchmark_tables
 
 INVOICES_CSV = Path(f'{DRIVE_ROOT}/datasets/workshop_invoices.csv')
 if INVOICES_CSV.exists():
@@ -551,6 +625,13 @@ if INVOICES_CSV.exists():
     print('[ResidualCatalogPricer Grouped CV]', cv_report)
 else:
     print('Ready: mount workshop_invoices.csv and approved CDDM zip under', DRIVE_ROOT)
+
+compiled = compile_phase_b_benchmark_tables(
+    evaluation_dir=Path('/content/car-damage-ai/evaluation'),
+    phase_b_reports_dir=Path(f'{DRIVE_ROOT}/reports'),
+    out_dir=Path(f'{DRIVE_ROOT}/reports/compiled'),
+)
+print('[Compiled Tables]', compiled)
 """
         )
     )

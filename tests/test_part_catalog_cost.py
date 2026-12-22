@@ -126,6 +126,29 @@ class TestPartCatalogCostEstimator(unittest.TestCase):
         self.assertIn("Maruti Suzuki", payload["makes"])
         self.assertIn("Civic", payload["models_by_make"]["Honda"])
 
+    def test_multi_panel_paint_blend_discount(self):
+        door_only = self.catalog.estimate_damage_cost_inr(
+            image_detections=[{"damage_type": "dent", "component": "door", "norm_area": 0.05, "confidence": 0.90}],
+            vehicle_metadata={"make": "Honda", "model": "Civic", "year": 2020},
+        )
+        fender_only = self.catalog.estimate_damage_cost_inr(
+            image_detections=[{"damage_type": "dent", "component": "fender", "norm_area": 0.04, "confidence": 0.90}],
+            vehicle_metadata={"make": "Honda", "model": "Civic", "year": 2020},
+        )
+        combined = self.catalog.estimate_damage_cost_inr(
+            image_detections=[
+                {"damage_type": "dent", "component": "door", "norm_area": 0.05, "confidence": 0.90},
+                {"damage_type": "dent", "component": "fender", "norm_area": 0.04, "confidence": 0.90},
+            ],
+            vehicle_metadata={"make": "Honda", "model": "Civic", "year": 2020},
+        )
+        blend_total = combined["cost_breakdown_inr"]["paint_blend_discount_total_inr"]
+        self.assertGreater(blend_total, 0.0)
+        self.assertLess(combined["estimated_cost_inr"], door_only["estimated_cost_inr"] + fender_only["estimated_cost_inr"])
+        discounts = sorted(p["paint_blend_discount_inr"] for p in combined["part_wise_costs"])
+        self.assertEqual(discounts[0], 0.0)
+        self.assertGreater(discounts[1], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

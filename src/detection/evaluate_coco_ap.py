@@ -6,7 +6,7 @@ import contextlib
 import io
 import json
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 from pycocotools.coco import COCO
@@ -121,3 +121,188 @@ def evaluate_clean_car_negatives(
         "total_false_positives": total_fp,
         "false_positives_per_image": float(total_fp / total),
     }
+
+
+COCO_METRIC_INDEX: Dict[str, int] = {
+    "AP": 0,
+    "AP50": 1,
+    "AP75": 2,
+    "AP_S": 3,
+    "AP_M": 4,
+    "AP_L": 5,
+}
+
+
+def _extract_coco_stats_dict(stats: Sequence[float]) -> Dict[str, float]:
+    out: Dict[str, float] = {}
+    for name, idx in COCO_METRIC_INDEX.items():
+        val = float(stats[idx]) if idx < len(stats) else -1.0
+        out[name] = val if val >= 0.0 else float("nan")
+    return out
+
+
+def _evaluate_resampled_eval_imgs(
+    coco_eval: COCOeval,
+    base_eval_imgs: List[Any],
+    base_cat_count: int,
+    base_area_count: int,
+    base_img_count: int,
+    sampled_img_indices: np.ndarray,
+) -> Dict[str, float]:
+    orig_eval_imgs = coco_eval.evalImgs
+    orig_eval_img_ids = list(coco_eval._paramsEval.imgIds)
+    orig_param_img_ids = list(coco_eval.params.imgIds)
+    n_samp = int(len(sampled_img_indices))
+    fake_ids = list(range(n_samp))
+
+    resampled: List[Any] = []
+    for k0 in range(base_cat_count):
+        nk = k0 * base_area_count * base_img_count
+        for a0 in range(base_area_count):
+            na = a0 * base_img_count
+            for idx in sampled_img_indices:
+                resampled.append(base_eval_imgs[nk + na + int(idx)])
+
+    try:
+        coco_eval.evalImgs = resampled
+        coco_eval._paramsEval.imgIds = fake_ids
+        coco_eval.params.imgIds = fake_ids
+        with contextlib.redirect_stdout(io.StringIO()):
+            coco_eval.accumulate()
+            coco_eval.summarize()
+        return _extract_coco_stats_dict(coco_eval.stats)
+    finally:
+        coco_eval.evalImgs = orig_eval_imgs
+        coco_eval._paramsEval.imgIds = orig_eval_img_ids
+        coco_eval.params.imgIds = orig_param_img_ids
+
+
+def _prepare_coco_eval_object(
+    gt_coco_json: Path,
+    pred_coco_json: Path,
+    iou_type: str = "bbox",
+) -> Optional[COCOeval]:
+    with contextlib.redirect_stdout(io.StringIO()):
+        coco_gt = COCO(str(gt_coco_json))
+        preds_raw = json.loads(Path(pred_coco_json).read_text(encoding="utf-8"))
+        if not preds_raw:
+            return None
+        coco_dt = coco_gt.loadRes(preds_raw)
+        coco_eval = COCOeval(coco_gt, coco_dt, iouType=iou_type)
+        coco_eval.evaluate()
+        coco_eval.accumulate()
+        coco_eval.summarize()
+    return coco_eval
+
+
+def bootstrap_coco_ap_ci(
+    gt_coco_json: Path,
+    pred_coco_json: Path,
+    iou_type: str = "bbox",
+    n_bootstrap: int = 500,
+    seed: int = 42,
+) -> Dict[str, Any]:
+    """Compute image-level bootstrap 95% confidence intervals for COCO AP metrics."""
+    coco_eval = _prepare_coco_eval_object(gt_coco_json, pred_coco_json, iou_type=iou_type)
+    if coco_eval is None:
+        return {
+            name: {"point": 0.0, "ci95_low": 0.0, "ci95_high": 0.0, "std": 0.0}
+            for name in COCO_METRIC_INDEX
+        }
+
+    point_stats = _extract_coco_stats_dict(coco_eval.stats)
+    pe = coco_eval._paramsEval
+    base_eval_imgs = list(coco_eval.evalImgs)
+    k0 = len(pe.catIds) if pe.useCats else 1
+    a0 = len(pe.areaRng)
+    i0 = len(pe.imgIds)
+
+    rng = np.random.default_rng(seed)
+    boot_samples: Dict[str, List[float]] = {name: [] for name in COCO_METRIC_INDEX}
+    for _ in range(int(n_bootstrap)):
+        sampled_idx = rng.integers(0, i0, size=i0)
+        rep = _evaluate_resampled_eval_imgs(coco_eval, base_eval_imgs, k0, a0, i0, sampled_idx)
+        for name, val in rep.items():
+            if not np.isnan(val):
+                boot_samples[name].append(val)
+
+    summary: Dict[str, Any] = {}
+    for name in COCO_METRIC_INDEX:
+        pt = 0.0 if np.isnan(point_stats[name]) else float(point_stats[name])
+        vals = np.asarray(boot_samples[name], dtype=np.float64)
+        if vals.size == 0:
+            summary[name] = {"point": pt, "ci95_low": pt, "ci95_high": pt, "std": 0.0}
+        else:
+            lo, hi = np.percentile(vals, [2.5, 97.5])
+            summary[name] = {
+                "point": pt,
+                "ci95_low": float(lo),
+                "ci95_high": float(hi),
+                "std": float(np.std(vals, ddof=1)) if vals.size > 1 else 0.0,
+            }
+    return summary
+
+
+def paired_bootstrap_coco_diff_ci(
+    gt_coco_json: Path,
+    baseline_pred_json: Path,
+    candidate_pred_json: Path,
+    iou_type: str = "bbox",
+    n_bootstrap: int = 500,
+    seed: int = 42,
+) -> Dict[str, Any]:
+    """Compute paired image-level bootstrap 95% CI for candidate minus baseline COCO AP."""
+    base_eval = _prepare_coco_eval_object(gt_coco_json, baseline_pred_json, iou_type=iou_type)
+    cand_eval = _prepare_coco_eval_object(gt_coco_json, candidate_pred_json, iou_type=iou_type)
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        n_images = len(COCO(str(gt_coco_json)).getImgIds())
+
+    if base_eval is None or cand_eval is None or n_images == 0:
+        base_pt = _extract_coco_stats_dict(base_eval.stats) if base_eval else {k: 0.0 for k in COCO_METRIC_INDEX}
+        cand_pt = _extract_coco_stats_dict(cand_eval.stats) if cand_eval else {k: 0.0 for k in COCO_METRIC_INDEX}
+        out: Dict[str, Any] = {}
+        for name in COCO_METRIC_INDEX:
+            bv = 0.0 if np.isnan(base_pt[name]) else float(base_pt[name])
+            cv = 0.0 if np.isnan(cand_pt[name]) else float(cand_pt[name])
+            d = cv - bv
+            out[name] = {"baseline": bv, "candidate": cv, "delta_point": d, "ci95_low": d, "ci95_high": d}
+        return out
+
+    base_pt = _extract_coco_stats_dict(base_eval.stats)
+    cand_pt = _extract_coco_stats_dict(cand_eval.stats)
+    b_pe = base_eval._paramsEval
+    c_pe = cand_eval._paramsEval
+    b_imgs, c_imgs = list(base_eval.evalImgs), list(cand_eval.evalImgs)
+    b_k0, c_k0 = (len(b_pe.catIds) if b_pe.useCats else 1), (len(c_pe.catIds) if c_pe.useCats else 1)
+    b_a0, c_a0 = len(b_pe.areaRng), len(c_pe.areaRng)
+    i0 = len(b_pe.imgIds)
+
+    rng = np.random.default_rng(seed)
+    diffs: Dict[str, List[float]] = {name: [] for name in COCO_METRIC_INDEX}
+    for _ in range(int(n_bootstrap)):
+        sampled_idx = rng.integers(0, i0, size=i0)
+        b_rep = _evaluate_resampled_eval_imgs(base_eval, b_imgs, b_k0, b_a0, i0, sampled_idx)
+        c_rep = _evaluate_resampled_eval_imgs(cand_eval, c_imgs, c_k0, c_a0, i0, sampled_idx)
+        for name in COCO_METRIC_INDEX:
+            if not np.isnan(b_rep[name]) and not np.isnan(c_rep[name]):
+                diffs[name].append(float(c_rep[name] - b_rep[name]))
+
+    summary: Dict[str, Any] = {}
+    for name in COCO_METRIC_INDEX:
+        bv = 0.0 if np.isnan(base_pt[name]) else float(base_pt[name])
+        cv = 0.0 if np.isnan(cand_pt[name]) else float(cand_pt[name])
+        dp = cv - bv
+        vals = np.asarray(diffs[name], dtype=np.float64)
+        if vals.size == 0:
+            summary[name] = {"baseline": bv, "candidate": cv, "delta_point": dp, "ci95_low": dp, "ci95_high": dp}
+        else:
+            lo, hi = np.percentile(vals, [2.5, 97.5])
+            summary[name] = {
+                "baseline": bv,
+                "candidate": cv,
+                "delta_point": dp,
+                "ci95_low": float(lo),
+                "ci95_high": float(hi),
+            }
+    return summary

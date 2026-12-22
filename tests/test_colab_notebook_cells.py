@@ -20,23 +20,24 @@ from src.utils.prepare_cardd_seg import (
 
 
 def test_colab_notebook_code_syntax_and_stale_module_guard():
-    nb = json.loads((REPO_ROOT / "notebooks" / "phase_b_colab_master.ipynb").read_text(encoding="utf-8"))
-    code_cells = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
-    assert len(code_cells) >= 8
+    for nb_name in ("phase_b_colab_master.ipynb", "phase_b_kaggle_t4x2.ipynb"):
+        nb = json.loads((REPO_ROOT / "notebooks" / nb_name).read_text(encoding="utf-8"))
+        code_cells = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
+        assert len(code_cells) >= 4
 
-    for idx, src in enumerate(code_cells):
-        cleaned_lines = []
-        for line in src.splitlines():
-            stripped = line.lstrip()
-            if stripped.startswith(("!", "%")):
-                cleaned_lines.append("")
-            else:
-                cleaned_lines.append(line)
-        ast.parse("\n".join(cleaned_lines), filename=f"colab_cell_{idx}.py")
+        for idx, src in enumerate(code_cells):
+            cleaned_lines = []
+            for line in src.splitlines():
+                stripped = line.lstrip()
+                if stripped.startswith(("!", "%")):
+                    cleaned_lines.append("")
+                else:
+                    cleaned_lines.append(line)
+            ast.parse("\n".join(cleaned_lines), filename=f"{nb_name}_cell_{idx}.py")
 
-    cell1 = code_cells[0]
-    assert "reset" in cell1 and "origin/main" in cell1
-    assert "sys.modules" in cell1
+        cell1 = code_cells[0]
+        assert "reset" in cell1 and "origin/main" in cell1
+        assert "sys.modules" in cell1
 
 
 def test_converted_yolo_seg_loads_in_ultralytics_dataset(tmp_path: Path):
