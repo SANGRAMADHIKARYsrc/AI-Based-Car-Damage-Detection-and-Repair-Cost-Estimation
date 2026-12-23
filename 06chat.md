@@ -66,7 +66,44 @@
 
 ---
 
-## 3. Pending Optional Follow-Ups
+## 3. Direct Accuracy Difference vs. Base Papers (`Capstone/`)
+
+### A. CarDD Detection & Segmentation ($N = 374$) vs. `Wang et al. (2023)` Table IV & V
+
+Comparing our single-stage **`YOLO26s-seg-P2v2` ($1024^2$, $11.61\,\text{M}$ params, $16.1\,\text{FPS}$: `76.14%` Mask $\text{AP}_{50}$, `77.04%` Box $\text{AP}_{50}$, `55.31%` Mask $\text{AP}$, `57.41%` Box $\text{AP}$)** directly against the architectures reported in `CarDD_A_New_Dataset_for_Vision-Based_Car_Damage_Detection - Copy.pdf`:
+
+| Base Paper Model | Mask $\text{AP}_{50}$ | Box $\text{AP}_{50}$ | Mask $\text{AP}$ | Box $\text{AP}$ | Difference (Ours Minus Base Paper) |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **`YOLO26s-seg-P2v2` (Ours Now)** | **`76.14%`** | **`77.04%`** | **`55.31%`** | **`57.41%`** | — |
+| `Mask R-CNN` (`ResNet-50`) | `65.5%` | `66.3%` | `48.4%` | `49.2%` | **`+10.64%` / `+10.74%` $\text{AP}_{50}$**, **`+6.91%` / `+8.21%` $\text{AP}$** |
+| `Mask R-CNN` (`ResNet-101`) | `66.0%` | `67.7%` | `49.4%` | `51.1%` | **`+10.14%` / `+9.34%` $\text{AP}_{50}$**, **`+5.91%` / `+6.31%` $\text{AP}$** |
+| `CM-R-CNN` (`ResNet-101`) | `63.9%` | `65.4%` | `49.2%` | `52.0%` | **`+12.24%` / `+11.64%` $\text{AP}_{50}$**, **`+6.11%` / `+5.41%` $\text{AP}$** |
+| `GCNet` (`ResNet-101`) | `67.6%` | `69.3%` | `50.9%` | `52.6%` | **`+8.54%` / `+7.74%` $\text{AP}_{50}$**, **`+4.41%` / `+4.81%` $\text{AP}$** |
+| `HTC` (`ResNet-101`) | `65.8%` | `68.4%` | `50.9%` | `53.4%` | **`+10.34%` / `+8.64%` $\text{AP}_{50}$**, **`+4.41%` / `+4.01%` $\text{AP}$** |
+| `DCN` (`ResNet-101`) | `68.7%` | `69.8%` | `52.5%` | `54.3%` | **`+7.44%` / `+7.24%` $\text{AP}_{50}$**, **`+2.81%` / `+3.11%` $\text{AP}$** |
+| `DCN+` (`ResNet-50`) | `75.7%` | `77.4%` | `55.6%` | `58.8%` | **`+0.44%` Mask $\text{AP}_{50}$**, `-0.36%` Box $\text{AP}_{50}$, `-0.29%` / `-1.39%` $\text{AP}$ |
+| `DCN+` (`ResNet-101`) *(Top Model)* | **`77.7%`** | **`78.8%`** | **`57.0%`** | **`60.6%`** | `-1.56%` Mask $\text{AP}_{50}$, `-1.76%` Box $\text{AP}_{50}$, `-1.69%` / `-3.19%` $\text{AP}$ |
+
+#### Per-Class Difference vs. Top Base Model (`DCN+ ResNet-101`, Table V: `Mask AP / Box AP`)
+- **Classes Where Ours Beats `DCN+ (ResNet-101)`:**
+  - `crack`: **`17.02%` vs. `16.6%` Mask AP (`+0.42 pp`)**; Box AP `23.87%` vs. `29.6%` (`-5.73 pp`)
+  - `glass shatter`: **`90.59% / 90.77%` vs. `89.6% / 90.1%`** (**`+0.99 pp` Mask / `+0.67 pp` Box**)
+  - `lamp broken`: **`73.44% / 71.78%` vs. `70.8% / 69.5%`** (**`+2.64 pp` Mask / `+2.28 pp` Box**)
+- **Classes Where `DCN+ (ResNet-101)` Leads:**
+  - `tire flat`: `87.67% / 85.50%` vs. `90.0% / 90.2%` (`-2.33 pp` Mask / `-4.70 pp` Box)
+  - `scratch`: `28.83% / 35.80%` vs. `34.3% / 42.3%` (`-5.47 pp` Mask / `-6.50 pp` Box)
+  - `dent`: `34.29% / 36.74%` vs. `40.5% / 42.2%` (`-6.21 pp` Mask / `-5.46 pp` Box)
+
+### B. Other `Capstone/` Base Papers (Different Tasks / Metrics)
+
+- **`Ma et al. (2024)` (Ford/Stanford, `DeepLabV3+`):** Evaluates closed OE fleet pixel `mIoU` (`0.804` parts / `0.463` damage `mIoU`; `0.611 / 0.392` on OEM test) without ordinal severity grading or repair pricing; ours adds `data3a` ordinal severity (`70.61%` CORAL on disk / `79.59%` Colab `ConvNeXt-Small@384+TTA`), `87.33%` 10-panel localization, and monetary estimation.
+- **`Peng et al. (2025)` (`CDDM` / `MVA-CDD`):** Evaluates multi-view `CDDM` mask metrics (`30.9%` severity $\text{AP}_{50}^{\text{seg}}$, `25.2%` component $\text{AP}_{50}^{\text{seg}}$; no monetary pricing); `src/multiview/cddm_fusion.py` is implemented and ready pending `CDDM` cloud run.
+- **`Kulkarni et al. (2024)` (CarDekho Resale):** Reports `AdaBoost` `R² = 0.9271` (`MAPE = 16.96%`) on **used-car resale valuation** with fixed `5%–50%` penalties and omits `YOLOv5` detection AP and confidence intervals; our pipeline predicts **actual salvage/repair loss** (`CatBoost` `MAE $4,664.36`, `R² = 0.4598`) with **`90.17%` Split CQR empirical coverage** plus a `2,525`-part Indian OEM catalog.
+- **`Sahu et al. (2024)` (BE-VIP EV Insurance):** Evaluates Ethereum/IPFS smart-contract gas/latency and driving behavior scoring with `YOLOv8` accident evidence storage rather than damage AP or repair-cost accuracy.
+
+---
+
+## 4. Pending Optional Follow-Ups
 
 1. Copy `MyDrive/VehicleDamagePhaseB/reports/*.json` into `evaluation/phase_b_reports/` and run `python src/experiments/compile_benchmark_tables.py` so the Colab `ConvNeXt-Small @ 384px + TTA` (`79.59%` `data3a` severity) metrics populate `compiled_tables.tex` and `research/conference_manuscript.tex`.
 2. Compile `research/conference_manuscript.tex` via Overleaf or local `pdflatex` to produce the camera-ready PDF.
