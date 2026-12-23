@@ -72,6 +72,9 @@ def test_end_to_end_inspection(pipeline, tmp_path):
     assert Path(export_paths["json_path"]).exists()
     assert Path(export_paths["image_path"]).exists()
     assert Path(export_paths["markdown_path"]).exists()
+    assert "YOLO26s-seg-P2v2" in report["pipeline_stages_verified"][0]
+    if report["detected_damages"]:
+        assert report["detected_damages"][0]["area_source"] == "segmentation_mask"
 
 
 if __name__ == "__main__":

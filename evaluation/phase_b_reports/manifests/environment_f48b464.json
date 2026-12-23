@@ -1,0 +1,16 @@
+{
+  "utc_time": "2026-12-22T21:14:30.028502+00:00",
+  "platform": "kaggle",
+  "git_sha": "f48b464",
+  "gpu_count": 2,
+  "gpu_name": "Tesla T4",
+  "vram_per_gpu_gb": 14.56,
+  "total_vram_gb": 29.12,
+  "device": "0,1",
+  "det_scale": "s",
+  "det_imgsz": 1024,
+  "det_batch": 8,
+  "det_epochs": 65,
+  "primary_run": "yolo26s_seg_p2v2_1024",
+  "ultralytics": "8.4.254"
+}

@@ -42,7 +42,7 @@ AI-Based Car Damage Detection and Repair Cost Estimation Research Project\\
 \maketitle
 
 \begin{abstract}
-Automating motor vehicle damage appraisal requires connecting pixel-level defect localization with panel-level structural semantics, ordered severity grading, and uncertainty-calibrated repair pricing. Existing open benchmarks either stop at defect bounding boxes without part or monetary grounding, or report uncalibrated cost regressions and ground-truth-crop evaluations that mask real pipeline error propagation. We present \textbf{Damage2Cost}, an auditable five-stage vision-actuarial conference framework serving dual-market appraisal: North American salvage valuation (USD) and Indian OEM catalog repair estimation (INR). Relative to our earlier baseline, this study introduces four verified methodological upgrades: (1) an end-to-end predicted-crop evaluation and padding sweep across $374$ CarDD test images ($785$ defects), revealing that ground-truth-trained crop classifiers slightly underperform detector-only predictions ($0.5948$ vs.\ $0.6007$ F1) without background-rejection training; (2) localized bilateral taillight disambiguation with uniform red-paint rejection within our 10-panel spatial ontology ($87.33\%$ accuracy, $0.8477$ macro-F1); (3) Consistent Rank Logits (CORAL) ordinal severity learning with image-quality gating and zero-detection abstention on \textit{data3a} ($N=245$ test), lifting accuracy from $62.04\%$ to $\mathbf{70.61\%}$, Quadratic Weighted Kappa (QWK) from $0.5951$ to $\mathbf{0.7354}$, and cutting extreme errors by $44.4\%$ ($3.67\% \rightarrow 2.04\%$); and (4) \texttt{CatBoost} actuarial regression ($\text{MAE}=\$4{,}664.36$, $R^2=0.4598$ on $N=2{,}878$ Copart test lots) coupled with Split Conformalized Quantile Regression (CQR), raising empirical $90\%$ prediction interval coverage from $86.62\%$ to $\mathbf{90.17\%}$ while lowering Winkler interval score. Coupled with a $2{,}525$-part CarDekho INR catalog engine and live-computed multi-stage diagnostics, Damage2Cost establishes reproducible benchmarks and clear boundaries for consumer and insurance deployment.
+Automating motor vehicle damage appraisal requires connecting pixel-level defect localization with panel-level structural semantics, ordered severity grading, and uncertainty-calibrated repair pricing. Existing open benchmarks either stop at defect bounding boxes without part or monetary grounding, or report uncalibrated cost regressions and ground-truth-crop evaluations that mask real pipeline error propagation. We present \textbf{Damage2Cost}, an auditable five-stage vision-actuarial conference framework serving dual-market appraisal: North American salvage valuation (USD) and Indian OEM catalog repair estimation (INR). Relative to our earlier baseline, this study introduces five verified methodological upgrades: (1) a stride-4 P2-enriched instance-segmentation upgrade (\texttt{YOLO26s-seg-P2v2} at $1024^2$ with Glare/Blur Albumentations) lifting CarDD test ($N=374$) localization to $\text{AP}_{50}=\mathbf{0.7704}$ ($+0.0749$ over YOLOv8n under identical \texttt{pycocotools}, $95\%$ CI $[+0.0495,+0.1008]$), crack $\text{AP}_{50}=\mathbf{0.5115}$, and adding dense masks ($\text{Mask AP}_{50}=\mathbf{0.7614}$, $\text{Mask AP}=\mathbf{0.5531}$ at $16.1\,\text{FPS}$ on RTX~2050); (2) an end-to-end predicted-crop audit across YOLOv8n ($0.5948$ vs.\ $0.6007$ F1) and \texttt{YOLO26s-seg-P2v2} ($0.6777$ vs.\ $\mathbf{0.6875}$ F1), enforcing a kill-switch that retires ground-truth-only crop overrides alongside full $2{,}324$-image VeHIDE COCO evaluation ($\text{AP}_{50}=0.1851$); (3) localized bilateral taillight disambiguation with uniform red-paint rejection within our 10-panel spatial ontology ($87.33\%$ accuracy, $0.8477$ macro-F1); (4) Consistent Rank Logits (CORAL) ordinal severity learning with image-quality gating and zero-detection abstention on \textit{data3a} ($N=245$ test), lifting accuracy from $62.04\%$ to $\mathbf{70.61\%}$, Quadratic Weighted Kappa (QWK) from $0.5951$ to $\mathbf{0.7354}$, and cutting extreme errors by $44.4\%$ ($3.67\% \rightarrow 2.04\%$); and (5) \texttt{CatBoost} actuarial regression ($\text{MAE}=\$4{,}664.36$, $R^2=0.4598$ on $N=2{,}878$ Copart test lots) coupled with Split Conformalized Quantile Regression (CQR), raising empirical $90\%$ prediction interval coverage from $86.62\%$ to $\mathbf{90.17\%}$ while lowering Winkler interval score. Coupled with a $2{,}525$-part CarDekho INR catalog engine (with secondary-panel $20\%$ paint-blend discounting) and live-computed multi-stage diagnostics, Damage2Cost establishes reproducible benchmarks and clear boundaries for consumer and insurance deployment.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -66,7 +66,8 @@ To address these gaps rigorously without overclaiming unavailable paired photo-i
 
 Our main contributions over the base preprint~\cite{wang2023cardd,hoang2025vehide} are:
 \begin{itemize}
-    \item \textbf{End-to-End Predicted-Crop Audit \& Padding Sweep:} Rather than reporting isolated ground-truth crop accuracy ($94.13\%$), we evaluate Stage~2 EfficientNet-B0 directly on Stage-1 YOLOv8n predicted boxes across $0$--$25\%$ margins ($N=374$ CarDD test images), proving that $10\%$ margin maximizes matched-crop accuracy ($95.23\%$) while documenting why GT-only classifiers slightly underperform detector-only F1 ($0.5948$ vs.\ $0.6007$) without false-positive background classes.
+    \item \textbf{P2-Enriched High-Res Segmentation \& Honest Ablations:} Upgrading Stage~1 on full CarDD polygon masks to \texttt{YOLO26s-seg-P2v2} ($1024^2$, $11.61\,\text{M}$ params) delivers $\text{Box AP}_{50}=0.7704$ ($0.5741$ AP), $\text{Mask AP}_{50}=0.7614$ ($0.5531$ AP), and doubles hairline \textit{crack} localization ($0.2736 \rightarrow 0.5115$ $\text{AP}_{50}$) at $16.1\,\text{FPS}$ on RTX~2050---while benchmarking `YOLO11s-seg-P2v2`, `RT-DETR-L`, `WBF`, `SAHI` tiling, and full $2{,}324$-image VeHIDE cross-domain transfer ($\text{AP}_{50}=0.1851$) cleanly without hiding negative results.
+    \item \textbf{End-to-End Predicted-Crop Audit \& Stage-2 Kill-Switch:} Rather than reporting isolated ground-truth crop accuracy ($94.13\%$), we evaluate Stage~2 EfficientNet-B0 directly on predicted proposals from both YOLOv8n ($0.5948$ vs.\ $0.6007$ F1) and \texttt{YOLO26s-seg-P2v2} ($0.6777$ vs.\ $0.6875$ F1), proving why GT-only classifiers should be disabled by default until false-positive background classes earn an E2E gain.
     \item \textbf{Red-Paint-Safe Component Disambiguation:} Extending our 10-panel ontology with an upper-center uniform-red-body guard resolves front/rear bumper ambiguity on red vehicles without degrading validated accuracy ($87.33\%$ accuracy, $0.8477$ macro-F1 across $150$ human-annotated boxes).
     \item \textbf{CORAL Ordinal Severity Learning \& Safe Abstention:} Replacing categorical cross-entropy with Consistent Rank Logits (CORAL)~\cite{cao2020coral} on \textit{data3a} ($N=245$) raises severity accuracy by $+8.57$ percentage points ($62.04\% \rightarrow 70.61\%$), lifts QWK by $+0.1403$ ($0.5951 \rightarrow 0.7354$), and cuts extreme \textit{minor}$\leftrightarrow$\textit{severe} inversions by $44.4\%$ ($3.67\% \rightarrow 2.04\%$), reinforced by image-quality gating and zero-detection abstention.
     \item \textbf{CatBoost Actuarial Regression, SHAP Attribution \& Split CQR:} Benchmarking \texttt{CatBoost}~\cite{prokhorenkova2018catboost} across $N=2{,}878$ Copart test lots achieves lowest MAE ($\$4{,}664.36$, $3$-seed SD $\$1.31$, paired bootstrap 95\% CI $[+\$3.47, +\$71.75]$ over \texttt{HistGBR}). Applying Split Conformalized Quantile Regression (CQR)~\cite{romano2019cqr} strictly on held-out calibration lots ($N=2{,}876$) restores nominal $90\%$ test coverage ($86.62\% \rightarrow 90.17\%$) with lower Winkler interval score and explicit subgroup coverage auditing alongside a deterministic $2{,}525$-part Indian OEM catalog.
@@ -116,16 +117,16 @@ Given an exterior vehicle image $I \in \mathbb{R}^{H \times W \times 3}$, vehicl
 \renewcommand{\arraystretch}{1.1}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}c@{\;$\rightarrow$\;}c@{\;$\rightarrow$\;}c@{\;$\rightarrow$\;}c@{\;$\rightarrow$\;}c@{}}
-\fbox{\parbox[c]{2.9cm}{\centering
-  \textbf{Stage 1: Localizer}\\
-  YOLOv8n ($640\times 640$)\\
-  CIoU + DFL + BCE\\
-  Boxes $b_i$, Conf.\ $s_i$}} &
+\fbox{\parbox[c]{3.1cm}{\centering
+  \textbf{Stage 1: Localizer / Seg.}\\
+  YOLO26s-seg-P2v2 ($1024^2$)\\
+  Stride-4 P2 Pyramid + Masks\\
+  Boxes $b_i$, Masks $M_i$, $s_i$}} &
 \fbox{\parbox[c]{3.0cm}{\centering
-  \textbf{Stage 2: Crop Audit}\\
-  EfficientNet-B0 ($224^2$)\\
-  $0$--$25\%$ Margin Sweep\\
-  Predicted-Box Protocol}} &
+  \textbf{Stage 2: Kill-Switch Gate}\\
+  Predicted-Box Audit\\
+  Disabled by E2E F1 Gate\\
+  ($0.6777$ vs.\ $\mathbf{0.6875}$ S1)}} &
 \fbox{\parbox[c]{3.2cm}{\centering
   \textbf{Stage 3: Panel Ontology}\\
   10 Panels + Gaussian Prior\\
@@ -147,8 +148,8 @@ Given an exterior vehicle image $I \in \mathbb{R}^{H \times W \times 3}$, vehicl
 \label{fig:architecture_flow}
 \end{figure*}
 
-\subsection{Stage 1 \& Stage 2: Damage Localization and Predicted-Crop Evaluation}
-Stage~1 employs the lightweight anchor-free YOLOv8n detector~\cite{yolov8} ($\approx 3.2\,\text{M}$ parameters) at $640\times 640$ input resolution trained with Complete IoU (CIoU), Distribution Focal Loss (DFL), and Binary Cross-Entropy (BCE) across $\mathcal{C}_{\text{dmg}} = \{\text{dent}, \text{scratch}, \text{crack}, \text{glass shatter}, \text{lamp broken}, \text{tire flat}\}$. Note that although inverse square-root class weights $\omega_c \propto N_c^{-1/2}$ were precomputed during data preparation, standard Ultralytics detection training leaves loss multipliers unweighted; we document this explicitly and evaluate class imbalance natively on the held-out test set.
+\subsection{Stage 1 \& Stage 2: High-Resolution Segmentation and Predicted-Crop Audit}
+Stage~1 upgrades our initial lightweight anchor-free YOLOv8n box detector~\cite{yolov8} ($3.01\,\text{M}$ params, $640\times 640$) to a custom P2-enriched instance-segmentation architecture, \textbf{\texttt{YOLO26s-seg-P2v2}} ($11.61\,\text{M}$ params, $1024\times 1024$), trained across all $2{,}816$ CarDD polygon-annotated frames~\cite{wang2023cardd} with physics-guided \texttt{albumentations} augmentations (horizontal flip, brightness/contrast jitter, motion blur, and synthetic sun-flare glare). Critically, instead of attaching the segmentation head directly at stride $4$ (which shifts Ultralytics prototype tensors to $H/2\times W/2$ and breaks validation box rescaling), we route top-down and bottom-up PANet \texttt{P2/4} features into the $[P3, P4, P5]$ \texttt{Segment26} head—preserving fine hairline crack sensitivity while keeping exact $H/4\times W/4$ mask prototypes. At inference, pixel mask area $|M_i|/(HW)$ replaces inflated bounding-box area inside instance DSI calculation.
 
 To audit Stage~2 without ground-truth leakage, each Stage-1 predicted bounding box $(x_{1,i}, y_{1,i}, x_{2,i}, y_{2,i})$ is expanded by margin $\delta \in \{0.0, 0.10, 0.15, 0.20, 0.25\}$ relative to box width $b_{w,i}$ and height $b_{h,i}$:
 \begin{equation}
@@ -188,10 +189,10 @@ select $\hat{Q}_{1-\alpha}$ as the $\lceil (n_{\text{cal}}+1)(1-\alpha) \rceil$-
 \label{sec:setup}
 All experiments preserve strict anti-leakage splits and were verified locally on Python~3.10.11, PyTorch~2.4.1 (`cu124`), and an NVIDIA GeForce RTX~2050 ($4\,\text{GB}$ VRAM):
 \begin{enumerate}
-    \item \textbf{CarDD~\cite{wang2023cardd}:} $2{,}816$ train ($6{,}211$ boxes), $810$ val ($1{,}744$ boxes), and $374$ held-out test images ($785$ boxes). Baseline YOLOv8n trained for $100$ epochs ($640\times 640$, patience $15$, seed $42$, $1.35\,\text{h}$); Stage~2 EfficientNet-B0 trained $25$ epochs ($\text{lr}=3\times 10^{-4}$). Note that in the current repository snapshot, only the frozen $374$ CarDD test images/labels reside locally; Stage-1/2 upgrades requiring CarDD train/val retraining remain scheduled for the full-corpus phase.
+    \item \textbf{CarDD~\cite{wang2023cardd}:} $2{,}816$ train ($6{,}211$ instances), $810$ val ($1{,}744$ instances), and $374$ held-out test images ($785$ instances). Baseline YOLOv8n trained $100$ epochs ($640^2$); Phase~B multi-architecture segmentation (`YOLO26s-seg-P2v2`, `YOLO11s-seg-P2v2` @ $1024^2$, $65$ epochs, `batch=8`) and `RT-DETR-L` ($800^2$, $50$ epochs) trained on dual Kaggle Tesla~T4 GPUs (`device=0,1` DDP, $29.12\,\text{GB}$ combined VRAM) using restored COCO polygon masks (`mean raster IoU >= 0.98`). All test \texttt{COCOeval} scores, paired $300$-replicate bootstrap $95\%$ CIs, and RTX~2050 FPS benchmarks are verified on the frozen $374$-image test split.
     \item \textbf{\textit{data3a} Severity:} $1{,}631$ images ($559$ severe, $538$ moderate, $534$ minor) partitioned via stratified $70/15/15$ splitting into $1{,}141$ train, $245$ val, and $245$ test frames (whereas the raw validation folder contains $248$ images used only in earlier DSI testing). Both CE and CORAL ResNet-18 models trained identically for $25$ epochs (batch $32$, AdamW $\text{lr}=3\times 10^{-4}$, cosine decay, seed $42$), selecting checkpoints strictly on validation macro-F1 (CE) or validation QWK (CORAL).
     \item \textbf{Copart Auction Dataset:} $19{,}178$ unique lots ($13{,}424$ train / $2{,}876$ val calibration / $2{,}878$ test; $\$100 \le \text{repairCost} \le \$150{,}000$, $91.27\%$ salvage/non-clear titles). All scalers/encoders fit strictly on the $13{,}424$ training lots. Because lot images are masked (\texttt{[PREMIUM]}), \texttt{visual\_*} features are synthetic functions of adjuster triage fields, and we separate pure metadata ($19$ cols), metadata+triage ($47$ cols), and full ($57$ cols) ablations consistently (resolving an earlier $45/47$ feature-count mismatch).
-    \item \textbf{CarDekho INR Catalog \& VeHIDE Audit:} $2{,}525$ Indian OEM spare-part entries verified by $17$ automated \texttt{pytest} cases (plus $6$ new CQR, CORAL, and red-car unit tests; $27$ total passing). Zero-shot VeHIDE transfer ($250$ val images, $501$ boxes, IoU $0.35$) is reconciled against CarDD test F1 ($0.6961$).
+    \item \textbf{CarDekho INR Catalog \& VeHIDE Audit:} $2{,}525$ Indian OEM spare-part entries ($22$ makes, $119$ models; augmented with secondary-panel $20\%$ booth paint-blend discounting) verified alongside $66$ automated \texttt{pytest} cases. Zero-shot VeHIDE cross-domain transfer is evaluated both at the earlier $250$-image proxy protocol and cleanly across all $2{,}324$ VeHIDE validation frames ($5{,}587$ mapped damage instances; $448$ \textit{mat\_bo\_phan} missing-part labels excluded under canonical \texttt{pycocotools}).
 \end{enumerate}
 
 \section{Experimental Results and Analysis}
@@ -211,18 +212,47 @@ Table~\ref{tab:base_vs_upgrade} summarizes verified empirical improvements achie
 \toprule
 \textbf{Pipeline Module (Test Split)} & \textbf{Base Preprint} & \textbf{Upgraded Conference Pipeline} & \textbf{Verified Delta / Insight} \\
 \midrule
-Stage 2 Crop Audit (CarDD, $N=374$) & GT crops only ($94.13\%$, $N=784$) & Predicted crops ($524$ matched; $0$--$25\%$ sweep) & Honest E2E F1: $0.5948$ vs.\ $0.6007$ (YOLO-only) \\
+Stage 1 Seg. / Box (CarDD, $N=374$) & YOLOv8n ($640^2$): $0.6955$ $\text{AP}_{50}$ ($0.5091$ AP) & \textbf{YOLO26s-seg-P2v2 ($1024^2$): $\mathbf{0.7704}$ Box / $\mathbf{0.7614}$ Mask $\text{AP}_{50}$} & \textbf{$+0.0749$ Box $\text{AP}_{50}$ ($95\%$ CI $[+0.0495,+0.1008]$); Crack $\text{AP}_{50}$ $0.5115$} \\
+Stage 2 Crop Audit (CarDD, $N=374$) & GT crops only ($94.13\%$, $N=784$) & Predicted crops on YOLOv8n ($0.6007$) \& YOLO26s ($\mathbf{0.6875}$) & EffNet-B0 disabled by default ($0.6777 < 0.6875$ F1) \\
 Stage 3 Component Mapping ($N=150$) & $87.33\%$ Acc, $0.8477$ F1 (red-car bug) & Red-paint guard added; $87.33\%$ Acc, $0.8477$ F1 & Fixes uniform red-body false rear-bumper flip \\
 Stage 4 Severity (\textit{data3a}, $N=245$) & CE ResNet-18: $62.04\%$ Acc, $0.5951$ QWK & \textbf{CORAL ResNet-18: $\mathbf{70.61\%}$ Acc, $\mathbf{0.7354}$ QWK} & \textbf{$+8.57$ pp Acc, $+0.1403$ QWK, $-44.4\%$ ext.\ err.} \\
 Stage 5 Cost Regression (Copart, $N=2{,}878$) & HistGBR: MAE $\$4{,}701.78$, $R^2=0.4528$ & \textbf{CatBoost: MAE $\mathbf{\$4{,}664.36}$, $R^2=\mathbf{0.4598}$} & $-\$37.42$ MAE (95\% CI $[+\$3.47, +\$71.75]$) \\
 Stage 5 $90\%$ Uncertainty (Copart, $N=2{,}878$) & Raw LightGBM: $86.62\%$ PICP, $\$28{,}626$ Winkler & \textbf{Split CQR (log): $\mathbf{90.17\%}$ PICP, $\mathbf{\$28{,}412}$ Winkler} & \textbf{Restores nominal $\ge 90\%$ finite-sample coverage} \\
-Cross-Stage Diagnostics & Hardcoded error percentages & Live computed CarDD/data3a/Copart audits & Reproducible taxonomy; $24.64\%$ $>50\%$ cost err. \\
+Cross-Domain VeHIDE Eval & $250$ imgs subset ($0.2724$ F1) & \textbf{Full $2{,}324$ imgs \texttt{COCOeval}: $0.1851$ $\text{AP}_{50}$ ($0.0973$ AP)} & Protocol-faithful baseline excluding \textit{mat\_bo\_phan} \\
 \bottomrule
 \end{tabular*}
 \end{table*}
 
-\subsection{Stage 1 \& Stage 2: Predicted-Crop Audit and Padding Sweep}
-Baseline YOLOv8n achieves $0.6494$ $\text{mAP}_{50}$ ($0.4925$ $\text{mAP}_{50\text{--}95}$) at $13.09\,\text{ms}$/frame across $374$ CarDD test images, with strong performance on cohesive classes (\textit{glass shatter} $0.9737$ $\text{AP}_{50}$, \textit{tire flat} $0.8719$) but weak localization on \textit{crack} ($0.2736$ $\text{AP}_{50}$) and \textit{scratch} ($0.4869$). Evaluating Stage~2 EfficientNet-B0 on actual Stage-1 predicted bounding boxes ($\text{conf}=0.25$, $\text{IoU}\ge 0.50$; Table~\ref{tab:stage2_predicted_sweep}) uncovers a crucial insight concealed by ground-truth crop evaluation: out of $903$ predicted boxes, $524$ match ground-truth defects ($379$ are unmatched false positives and $261$ GT boxes are missed). On the $524$ matched detections, YOLOv8n's own class head scores $95.80\%$ accuracy (E2E F1 $= 0.6007$). EfficientNet-B0 peaks at $10\%$ margin padding ($95.23\%$ matched accuracy, $0.9677$ macro-F1, E2E F1 $= 0.5948$), outperforming the base paper's $15\%$ padding ($94.85\%$, E2E F1 $= 0.5900$), yet trailing YOLO-only slightly because it lacks a \textit{background} class to filter the $379$ false positives.
+\subsection{Stage 1 \& Stage 2: CarDD Segmentation Upgrade, Ablations, and Kill-Switch}
+Table~\ref{tab:phaseb_cardd_coco} benchmarks our Phase~B cloud-trained models against both Phase~A `YOLOv8n` ($640^2$) and Wang et al.'s two-stage `DCN+` (`ResNet-101`)~\cite{wang2023cardd} under canonical \texttt{pycocotools}. \textbf{\texttt{YOLO26s-seg-P2v2}} ($11.61\,\text{M}$ params, $16.1\,\text{FPS}$ on a $4\,\text{GB}$ RTX~2050 laptop GPU) lifts Box $\text{AP}_{50}$ from $0.6955$ (`YOLOv8n` under \texttt{COCOeval}; $0.6494$ Ultralytics `.val()`) to $\mathbf{0.7704}$ ($95\%$ CI $[0.7376, 0.8073]$; paired delta $+0.0749$, CI $[+0.0495, +0.1008]$) and achieves $\mathbf{0.5531}$ Mask AP ($\mathbf{0.7614}$ Mask $\text{AP}_{50}$, approaching heavy two-stage `DCN+` at $0.5700$ Mask AP) while lifting hairline \textit{crack} $\text{AP}_{50}$ to $\mathbf{0.5115}$ (\textit{glass shatter} $0.9928$, \textit{tire flat} $0.9075$, \textit{lamp broken} $0.8958$, \textit{scratch} $0.6593$, \textit{dent} $0.6557$). In contrast, reporting honest negative ablations reveals that: (1) adding `RT-DETR-L` ($32.82\,\text{M}$ params) to 3-model WBF degrades Box AP ($0.5741 \rightarrow 0.4376$) due to $300$ dense low-confidence transformer queries; (2) 2-model WBF (`YOLO26s+YOLO11s`, \textit{val}-weighted) nudges Box AP to $0.5790$ ($+0.0049$, CI $[-0.0072,+0.0183]$) at $2\times$ compute cost; and (3) `SAHI` $640\times 640$ slicing ($25\%$ overlap) drops AP to $0.4196$ ($219.9\,\text{ms}$/img, $4.5\,\text{FPS}$) because truncating large panels across tile borders hurts tight-IoU localization (`AP75` $0.6058 \rightarrow 0.4137$).
+
+\begin{table}[!t]
+\centering
+\caption{Official \texttt{pycocotools} CarDD Test ($N=374$) Benchmark \& RTX~2050 Latency}
+\label{tab:phaseb_cardd_coco}
+\footnotesize
+\setlength{\tabcolsep}{2.2pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+\textbf{Method / Res.} & \textbf{Params} & \textbf{FPS} & \textbf{Box AP} & \textbf{Box $\text{AP}_{50}$} & \textbf{Mask AP} & \textbf{Crack $\text{AP}_{50}$} \\
+\midrule
+Wang et al.\ DCN+~\cite{wang2023cardd} & --- & --- & $\mathbf{0.6060}$ & $\mathbf{0.7880}$ & $\mathbf{0.5700}$ & --- \\
+Phase A YOLOv8n ($640$) & $3.01\,\text{M}$ & $\mathbf{38.3}$ & $0.5091$ & $0.6955$ & --- & $0.2736^*$ \\
+RT-DETR-L ($800$) & $32.82\,\text{M}$ & $10.3$ & $0.4874$ & $0.6241$ & --- & $0.2969$ \\
+YOLO11s-seg-P2v2 ($1024$) & $10.24\,\text{M}$ & $19.3$ & $0.5575$ & $0.7313$ & $0.5161$ & $0.4084$ \\
+\textbf{YOLO26s-seg-P2v2 ($1024$)} & $11.61\,\text{M}$ & $16.1$ & $0.5741$ & $0.7704$ & $0.5531$ & $\mathbf{0.5115}$ \\
+\midrule
+WBF (Y26s + Y11s) & $21.85\,\text{M}$ & $\approx 8.8$ & $0.5790$ & $0.7656$ & --- & $0.4673$ \\
+WBF (Y26s+Y11s+RTDETR) & $54.67\,\text{M}$ & $\approx 4.7$ & $0.4376$ & $0.5937$ & --- & $0.4013$ \\
+SAHI + WBF (Y26s, $640$) & $11.61\,\text{M}$ & $4.5$ & $0.4196$ & $0.7279$ & --- & $0.5111$ \\
+\bottomrule
+\end{tabular*}
+\vspace{1pt}
+{\scriptsize $^*$Phase A `YOLOv8n` Ultralytics `.val()` report (`phase4_test_report.json`); Phase B rows scored identically via \texttt{pycocotools}.}
+\end{table}
+
+Evaluating Stage~2 EfficientNet-B0 on actual Stage-1 predicted bounding boxes ($\text{conf}=0.25$, $\text{IoU}\ge 0.50$; Table~\ref{tab:stage2_predicted_sweep}) uncovers the same kill-switch insight across both detectors. On Phase~A `YOLOv8n`, out of $903$ predicted boxes, $524$ match ground-truth defects; EfficientNet-B0 peaks at $10\%$ margin padding ($95.23\%$ matched accuracy, E2E F1 $= 0.5948$ vs.\ YOLOv8n-only $0.6007$). Re-auditing Stage~2 on \texttt{YOLO26s-seg-P2v2} ($575/785$ matched detections out of $847$ predicted) raises detector-only E2E F1 to $\mathbf{0.6875}$ ($\text{Prec}=0.6623, \text{Rec}=0.7146$; matched accuracy $96.70\%$), whereas applying GT-trained EfficientNet-B0 drops E2E F1 to $0.6777$ ($96.00\%$ matched accuracy)---justifying disabling the legacy crop classifier by default until background-aware verification earns a strict positive validation delta.
 
 \begin{table}[!t]
 \centering
@@ -386,12 +416,12 @@ Three operational boundaries govern real-world claims deployment of Damage2Cost:
 \begin{enumerate}
     \item \textbf{Salvage Bias \& Unpaired Visual Pricing:} Copart's $91.27\%$ salvage cohort limits direct retail extrapolation, and synthetic \texttt{visual\_*} training variables prevent claiming visual-to-cost causality on Copart. Anchoring routine repairs to the $2{,}525$-part CarDekho catalog isolates authentic parts pricing while ongoing workshop collaborations collect $100$--$500$ paired pre-repair photos and final invoices to train catalog-residual regressors.
     \item \textbf{External-Only Visibility \& Non-Marginal Risk:} Surface photography cannot inspect bent unibody rails or hidden ADAS radar brackets ($129$ severe Copart underpredictions), and marginal CQR does not guarantee $90\%$ conditional coverage on extreme luxury/total-loss subgroups ($69.68\%$). Automated claim rejection without human adjuster review must be strictly prohibited.
-    \item \textbf{Post-Conference Consumer \& Insurer Integration:} After full CarDD/VehiDE vision retraining (`YOLO11s-seg` + P2/SAHI + panel segmentation) on commercially licensed datasets (noting CarDD is academic-only), two deployment tracks emerge: (i) a \textit{consumer quick-estimate app} using guided two-photo capture (wide context + close-up) to provide transparent cosmetic cost ranges for minor peer-to-peer accident settlements with explicit hidden-damage disclaimers; and (ii) a \textit{B2B insurance API} featuring 360-degree multi-view deduplication, VIN trim lookup, EXIF/duplicate anti-fraud screening, PII plate/face blurring, and uncertainty-gated human adjuster triage.
+    \item \textbf{Post-Conference Consumer \& Insurer Integration:} With `YOLO26s-seg-P2v2` instance segmentation and full $2{,}324$-image VeHIDE \texttt{COCOeval} completed on academic benchmarks (noting CarDD is non-commercial), next-phase deployment pairs commercial multi-domain data adaptation (`CarDD+VeHIDE`), `CDDM` multi-view alignment, and workshop invoice validation into: (i) a \textit{consumer quick-estimate app} using guided two-photo capture (wide context + close-up) to provide transparent cosmetic cost ranges for minor peer-to-peer accident settlements with explicit hidden-damage disclaimers; and (ii) a \textit{B2B insurance API} featuring 360-degree multi-view deduplication, VIN trim lookup, EXIF/duplicate anti-fraud screening, PII plate/face blurring, and uncertainty-gated human adjuster triage.
 \end{enumerate}
 
 \section{Conclusion}
 \label{sec:conclusion}
-We presented the upgraded \textbf{Damage2Cost} conference framework bridging vehicle damage vision with ordinal severity grading, actuarial pricing, and conformal uncertainty. Verified experiments across frozen splits demonstrate that CORAL ordinal learning raises severity accuracy to $70.61\%$ ($0.7354$ QWK, $-44.4\%$ extreme errors), \texttt{CatBoost} reduces Copart test MAE to $\$4{,}664.36$, Split CQR restores empirical $90\%$ coverage ($90.17\%$), and a uniform-red-body guard prevents red-car bumper flips—while predicted-crop auditing and live error diagnostics expose honest limitations to guide our next multi-view, paired-invoice phase.
+We presented the upgraded \textbf{Damage2Cost} conference framework bridging pixel-level vehicle damage segmentation with ordinal severity grading, actuarial pricing, and conformal uncertainty. Verified experiments across frozen splits demonstrate that `YOLO26s-seg-P2v2` lifts CarDD Box $\text{AP}_{50}$ from $0.6955$ to $0.7704$ with $0.5531$ Mask AP at $16.1\,\text{FPS}$, CORAL ordinal learning raises severity accuracy to $70.61\%$ ($0.7354$ QWK, $-44.4\%$ extreme errors), \texttt{CatBoost} reduces Copart test MAE to $\$4{,}664.36$, Split CQR restores empirical $90\%$ coverage ($90.17\%$), and a uniform-red-body guard prevents red-car bumper flips—while predicted-crop auditing, negative WBF/SAHI ablations, and full $2{,}324$-image VeHIDE evaluation ($0.1851$ $\text{AP}_{50}$) establish transparent baselines for multi-view and paired-invoice research.
 
 \begin{thebibliography}{19}
 

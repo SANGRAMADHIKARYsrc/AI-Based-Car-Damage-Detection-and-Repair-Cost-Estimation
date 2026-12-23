@@ -182,12 +182,14 @@ def build_ultralytics_predict_fn(
     device: str | None = None,
 ) -> TilePredictFn:
     """Wrap an Ultralytics YOLO/RT-DETR model as a tile predictor for SAHI+WBF."""
+    from PIL import Image
     from ultralytics import YOLO
 
     model = YOLO(str(model_weights))
 
     def _predict(crop_rgb: np.ndarray, _slice_box: Tuple[int, int, int, int]) -> List[Dict[str, Any]]:
-        results = model.predict(crop_rgb, imgsz=imgsz, conf=conf, device=device, verbose=False)
+        inp = Image.fromarray(crop_rgb.astype(np.uint8)) if isinstance(crop_rgb, np.ndarray) else crop_rgb
+        results = model.predict(inp, imgsz=imgsz, conf=conf, device=device, verbose=False)
         boxes = results[0].boxes
         if boxes is None or len(boxes) == 0:
             return []

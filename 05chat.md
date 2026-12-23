@@ -90,10 +90,26 @@
     4. `notebookdba60f70f4` Version #1 exposed `BackendError: New Datasets cannot be attached in non-interactive sessions` from `kagglehub.dataset_download()` when `nasimetemadi/car-damage-detection` COCO files weren't attached via `+ Add Input`. Replaced `kagglehub.dataset_download()` in `phase_b_kaggle_t4x2.ipynb` with `download_kaggle_dataset_zip()` (`https://www.kaggle.com/api/v1/datasets/download/<slug>` HTTP ZIP streaming into `/tmp/` with `.zip` cleanup; `test_download_kaggle_dataset_zip_streams_and_cleans_zip`).
   - Verified full test suite after all fixes: **`66 passed, 11 warnings in 79.29s`** (`pytest tests -v`).
 
+### E. Kaggle `T4 x2` Results (`notebook4ce927c570`), WBF/SAHI Ablations, Pipeline & Paper Upgrade
+- **All 3 Cloud Models Trained to Completion (`f48b464` -> `VehicleDamagePhaseB/` synced to `evaluation/phase_b_reports/` & `models/detection/phase_b_*`):**
+  - **`YOLO26s-seg-P2v2 (1024px)` (`65/65` epochs, `8749.29s` on `2x T4`, `11.61M` params, `61.93 ms/img` / `16.1 FPS` on laptop RTX 2050):**
+    - CarDD `test` ($N=374$) official `pycocotools`: **Box `AP = 0.5741`** (`95% CI: [0.5476, 0.6080]`), **Box `AP50 = 0.7704`** (`[0.7376, 0.8073]`), `AP75 = 0.6058`, `AP_S = 0.3122`, **Crack `AP50 = 0.5115`** (`AP = 0.2387`); **Mask `AP = 0.5531`**, **Mask `AP50 = 0.7614`** (`AP75 = 0.5476`, `AP_S = 0.2306`).
+    - Paired bootstrap vs Phase A `YOLOv8n (640)` (`COCOeval AP = 0.5091, AP50 = 0.6955, 38.3 FPS`): **`+0.0650 AP` (`[+0.0488, +0.0831]`), `+0.0749 AP50` (`[+0.0495, +0.1008]`)**.
+  - **`YOLO11s-seg-P2v2 (1024px)` (`65/65` epochs, `10.24M` params, `19.3 FPS` RTX 2050):** Box `AP = 0.5575`, `AP50 = 0.7313`; Mask `AP = 0.5161`, `AP50 = 0.7000`, `crack AP50 = 0.4084`.
+  - **`RT-DETR-L (800px)` (`50/50` epochs, `32.82M` params, `10.3 FPS` RTX 2050):** Box `AP = 0.4874`, `AP50 = 0.6241`, `AP_S = 0.2611`, `crack AP50 = 0.2969`.
+  - **Full `2,324`-Image VeHIDE Zero-Shot `COCOeval` (excluding `448` `mat_bo_phan`, `5,587` mapped anns):** `YOLO26s-seg-P2v2` scored `AP = 0.0973`, `AP50 = 0.1851` (`glass shatter 0.4837`, `lamp broken 0.1523`, `dent 0.1278`, `scratch 0.0906`, `crack 0.0710`).
+- **Honest WBF / SAHI / Stage-2 Kill-Switch Verification on Local CarDD `test`:**
+  - `WBF (Y26s + Y11s)` (`val`-weighted): `AP = 0.5790` (`+0.0049`, CI `[-0.0072, +0.0183]`), `AP50 = 0.7656`.
+  - `WBF (Y26s + Y11s + RT-DETR-L)`: dropped to `AP = 0.4376` (`AP50 = 0.5937`) due to dense DETR queries.
+  - `SAHI+WBF (Y26s, slice=640, overlap=0.25)`: dropped to `AP = 0.4196` (`AP50 = 0.7279`, `219.9 ms/img` = `4.5 FPS`) from tiling across large panel boxes.
+  - **Stage-2 E2E F1 Kill-Switch on `YOLO26s-seg-P2v2` (`conf=0.25`):** `575/785` matched detections, S1 crop acc `0.9670` vs EffNet `0.9600`, **S1 E2E F1 = `0.6875`** vs **S2 = `0.6777`** -> retired GT-trained `EfficientNet-B0` default override.
+- **Pipeline, Tables & Manuscript Updated:**
+  - Promoted `models/detection/phase_b_yolo26s_seg_p2v2_1024/weights/best.pt` as default in `CarDamageAIPipeline` (`src/pipeline/damage_pipeline.py`) with mask pixel area (`mask_area_ratio`) feeding DSI/cost, semi-transparent mask rendering, and `use_stage2_classifier=False`; fixed RGB PIL wrapping in `src/detection/sahi_wbf_infer.py`.
+  - Compiled `evaluation/phase_b/compiled_summary.json` & `compiled_tables.tex`, verified **`66 passed, 10 warnings in 108.14s`** (`pytest tests -v`), and integrated all verified tables/numbers into `research/conference_manuscript.tex`.
+
 ---
 
-## 4. Agenda to Continue Next Session
+## 4. Remaining Optional / Follow-Up Steps
 
-1. **Re-Import Fixed Kaggle `T4 x2` Notebook & Run Unattended:**
-   - Re-import `notebooks/phase_b_kaggle_t4x2.ipynb` from GitHub (so Kaggle gets the `/tmp/`, `batch=8`, and `s@1024px` cell updates) -> set **Accelerator: `GPU T4 x2`**, **Internet: `On`**, attach CarDD + VehiDE -> click **Save Version -> Save & Run All (Commit)**.
-2. **Pull Reports & Compile Final Paper Tables:** Sync Drive/Kaggle `reports/*.json` into `evaluation/phase_b_reports/`, re-run `python src/experiments/compile_benchmark_tables.py`, integrate generated tables/CIs into `research/conference_manuscript.tex`, and compile final IEEE conference PDF.
+1. **Pull Colab Severity Reports (`79.59%` `data3a`):** Copy `MyDrive/VehicleDamagePhaseB/reports/*.json` into `evaluation/phase_b_reports/` and run `python src/experiments/compile_benchmark_tables.py` to populate Table `tab:phaseb_severity` with the saved `ConvNeXt-Small @ 384px + TTA` metrics.
+2. **Optional Cloud Runs & Paper Compilation:** Run Workstream A4 (`CarDD + VeHIDE` multi-domain training) + Gate G3 `SobelFPVerifier` on Colab/Kaggle if desired, complete licensed `CDDM` / workshop paired-invoice collection, and compile `research/conference_manuscript.tex` to IEEE PDF.

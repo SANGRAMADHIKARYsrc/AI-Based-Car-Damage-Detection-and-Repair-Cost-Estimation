@@ -37,24 +37,33 @@ class CarDamageAIPipeline:
 
     def __init__(
         self,
-        detector_weights: str = "models/detection/phase4_yolov8n_baseline/weights/best.pt",
-        classifier_weights: str = "models/classification/phase5_damage_classifier/best_classifier.pt",
+        detector_weights: str = "models/detection/phase_b_yolo26s_seg_p2v2_1024/weights/best.pt",
+        classifier_weights: Optional[str] = "models/classification/phase5_damage_classifier/best_classifier.pt",
         severity_weights: str = "models/severity/phase7_severity_model/best_severity_model.pt",
         cost_model_path: str = "models/cost/best_cost_model.joblib",
         quantile_path: str = "models/cost/quantile_models.joblib",
         preprocessor_path: str = "data/processed/cost_preprocessor.joblib",
         device: str = "cuda",
         conf_threshold: float = 0.25,
+        use_stage2_classifier: bool = False,
     ):
         self.device = "cuda" if torch.cuda.is_available() and device != "cpu" else "cpu"
+        self.use_stage2_classifier = use_stage2_classifier
+        det_path = Path(detector_weights)
+        if not det_path.exists():
+            det_path = REPO_ROOT / detector_weights
+        if not det_path.exists():
+            det_path = Path("models/detection/phase4_yolov8n_baseline/weights/best.pt")
+        self.detector_weights_name = str(det_path)
         print(f"[Pipeline] Initializing Complete Car Damage AI Pipeline on {self.device}...")
 
-        # 1 & 2. Detector + Classifier
+        # 1 & 2. Detector (+ Optional Classifier; disabled by default per Phase B kill-switch)
         self.two_stage_detector = TwoStageDamageDetector(
-            detector_weights=Path(detector_weights),
-            classifier_weights=Path(classifier_weights),
+            detector_weights=det_path,
+            classifier_weights=Path(classifier_weights) if classifier_weights else None,
             device=self.device,
             conf_threshold=conf_threshold,
+            use_classifier=use_stage2_classifier,
         )
 
         # 3. Component Identifier
@@ -142,12 +151,17 @@ class CarDamageAIPipeline:
         # 4. Component Identification & Instance DSI
         processed_damages: List[Dict[str, Any]] = []
         cost_bridge_detections: List[Dict[str, Any]] = []
+        overlay_masks: List[Optional[np.ndarray]] = []
 
         for det in raw_detections:
-            # det keys: 'bbox_xyxy', 'detector_class', 'classifier_class', 'classifier_conf'
+            # det keys: 'bbox_xyxy', 'detector_class', 'classifier_class', 'classifier_conf', 'mask_area_ratio', '_mask'
             x1, y1, x2, y2 = det["bbox_xyxy"]
             box_area = (x2 - x1) * (y2 - y1)
-            norm_area = float(np.clip(box_area / total_pixels, 0.001, 1.0))
+            mask_ratio = det.get("mask_area_ratio")
+            area_source = "segmentation_mask" if mask_ratio is not None else "bbox_fallback"
+            raw_area_ratio = mask_ratio if mask_ratio is not None else (box_area / total_pixels)
+            norm_area = float(np.clip(raw_area_ratio, 0.001, 1.0))
+            overlay_masks.append(det.get("_mask"))
 
             # Calculate normalized xywh center coordinates
             bw_norm = (x2 - x1) / float(orig_w)
@@ -182,6 +196,7 @@ class CarDamageAIPipeline:
                 "confidence": round(conf, 4),
                 "bbox": [int(x1), int(y1), int(x2), int(y2)],
                 "normalized_area_pct": round(norm_area * 100, 2),
+                "area_source": area_source,
                 "component": comp_name,
                 "component_confidence": round(comp_info["confidence"], 4),
                 "copart_sector": comp_info["copart_sector"],
@@ -223,9 +238,21 @@ class CarDamageAIPipeline:
             dmg["price_source"] = part_cost["price_source"]
             dmg["deduplicated_same_part"] = part_cost["deduplicated_same_part"]
 
-        annotated_img = self._render_annotated_image(img_bgr, processed_damages, cost_result)
+        annotated_img = self._render_annotated_image(
+            img_bgr, processed_damages, cost_result, overlay_masks=overlay_masks
+        )
 
         # Compile final inspection report
+        stage1_desc = (
+            "Stage 1: YOLO26s-seg-P2v2 (1024px) Detection & Instance Mask Segmentation"
+            if "yolo26" in self.detector_weights_name.lower()
+            else "Stage 1: YOLOv8n Damage Localization"
+        )
+        stage2_desc = (
+            "Stage 2: EfficientNet-B0 Crop Classification"
+            if self.use_stage2_classifier
+            else "Stage 2: Direct Detector Head (GT EffNet-B0 Retired per E2E F1 Kill-Switch)"
+        )
         report = {
             "vehicle_profile": {
                 "make": vehicle_metadata.get("make", "TOYOTA"),
@@ -256,8 +283,8 @@ class CarDamageAIPipeline:
             },
             "detected_damages": processed_damages,
             "pipeline_stages_verified": [
-                "Stage 1: YOLOv8n Damage Localization",
-                "Stage 2: EfficientNet-B0 Crop Classification",
+                stage1_desc,
+                stage2_desc,
                 "Stage 3: 10-Component Ontology & Spatial Geometry",
                 "Stage 4: Damage Severity Index (DSI) Formulation",
                 "Stage 5: HistGradientBoosting & Quantile Cost Regressors",
@@ -274,8 +301,9 @@ class CarDamageAIPipeline:
         img: np.ndarray,
         damages: List[Dict[str, Any]],
         cost_res: Dict[str, Any],
+        overlay_masks: Optional[List[Optional[np.ndarray]]] = None,
     ) -> np.ndarray:
-        """Render high-resolution visual inspection overlay with banner."""
+        """Render high-resolution visual inspection overlay with instance masks & banner."""
         canvas = img.copy()
         h, w = canvas.shape[:2]
 
@@ -288,6 +316,18 @@ class CarDamageAIPipeline:
             "lamp broken": (0, 165, 255),   # Orange
             "tire flat": (128, 0, 128),     # Purple
         }
+
+        if overlay_masks:
+            mask_layer = canvas.copy()
+            has_any_mask = False
+            for d, m_bin in zip(damages, overlay_masks):
+                if m_bin is None or m_bin.shape[:2] != (h, w):
+                    continue
+                color = colors.get(d["damage_type"], (0, 255, 0))
+                mask_layer[m_bin > 0] = color
+                has_any_mask = True
+            if has_any_mask:
+                canvas = cv2.addWeighted(mask_layer, 0.35, canvas, 0.65, 0.0)
 
         for d in damages:
             x1, y1, x2, y2 = d["bbox"]

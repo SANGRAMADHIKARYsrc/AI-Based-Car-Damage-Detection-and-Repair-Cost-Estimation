@@ -1,0 +1,43 @@
+{
+  "num_images_evaluated": 2324,
+  "num_mapped_annotations": 5587,
+  "excluded_categories": [
+    "mat_bo_phan"
+  ],
+  "excluded_annotations_count": 448,
+  "present_cardd_classes": [
+    "crack",
+    "dent",
+    "glass shatter",
+    "lamp broken",
+    "scratch"
+  ],
+  "absent_cardd_classes": [
+    "tire flat"
+  ],
+  "coco_metrics": {
+    "iou_type": "bbox",
+    "AP": 0.09727840840210203,
+    "AP50": 0.18511788331275925,
+    "AP75": 0.08751203083314905,
+    "AP_S": 0.016264471150285342,
+    "AP_M": 0.01960069601473069,
+    "AP_L": 0.11642980926430165,
+    "per_class_AP": {
+      "dent": 0.04737116923458878,
+      "scratch": 0.036013674761477564,
+      "crack": 0.028618819613822056,
+      "glass shatter": 0.31538800647555737,
+      "lamp broken": 0.05900037192506439,
+      "tire flat": NaN
+    },
+    "per_class_AP50": {
+      "dent": 0.12783946399764679,
+      "scratch": 0.09064741274439324,
+      "crack": 0.07104436349871503,
+      "glass shatter": 0.48372586676760304,
+      "lamp broken": 0.1523323095554382,
+      "tire flat": NaN
+    }
+  }
+}

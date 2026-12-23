@@ -10,7 +10,7 @@ Connects Phase 4 YOLOv8n detector with Phase 5 EfficientNet-B0 classifier:
 import argparse
 from pathlib import Path
 import sys
-from typing import List, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 import cv2
 import numpy as np
@@ -31,10 +31,11 @@ class TwoStageDamageDetector:
     def __init__(
         self,
         detector_weights: Path,
-        classifier_weights: Path,
+        classifier_weights: Optional[Path] = None,
         device: str = "cuda",
         conf_threshold: float = 0.25,
         padding_ratio: float = 0.15,
+        use_classifier: bool = True,
     ):
         self.device = torch.device("cuda" if torch.cuda.is_available() and device != "cpu" else "cpu")
         self.padding_ratio = padding_ratio
@@ -44,21 +45,24 @@ class TwoStageDamageDetector:
         print(f"[Two-Stage Pipeline] Loading YOLO detector: {detector_weights}")
         self.detector = YOLO(str(detector_weights))
 
-        # 2. Load Classifier
-        print(f"[Two-Stage Pipeline] Loading Crop Classifier: {classifier_weights}")
-        ckpt = torch.load(classifier_weights, map_location=self.device, weights_only=False)
-        backbone = ckpt.get("config", {}).get("model", {}).get("backbone", "efficientnet_b0")
-        img_size = ckpt.get("config", {}).get("training", {}).get("image_size", 224)
+        # 2. Load Classifier only when enabled (Phase B kill-switch disables GT-only EffNet-B0 by default)
+        self.classifier = None
+        self.transform = None
+        if use_classifier and classifier_weights is not None and Path(classifier_weights).exists():
+            print(f"[Two-Stage Pipeline] Loading Crop Classifier: {classifier_weights}")
+            ckpt = torch.load(classifier_weights, map_location=self.device, weights_only=False)
+            backbone = ckpt.get("config", {}).get("model", {}).get("backbone", "efficientnet_b0")
+            img_size = ckpt.get("config", {}).get("training", {}).get("image_size", 224)
 
-        self.classifier = DamageClassifier(
-            backbone_name=backbone,
-            num_classes=len(CLASS_NAMES),
-            pretrained=False,
-        ).to(self.device)
-        self.classifier.load_state_dict(ckpt["model_state_dict"])
-        self.classifier.eval()
+            self.classifier = DamageClassifier(
+                backbone_name=backbone,
+                num_classes=len(CLASS_NAMES),
+                pretrained=False,
+            ).to(self.device)
+            self.classifier.load_state_dict(ckpt["model_state_dict"])
+            self.classifier.eval()
 
-        self.transform = get_transforms(img_size=img_size, is_train=False)
+            self.transform = get_transforms(img_size=img_size, is_train=False)
 
     def predict(self, image_input: Union[Path, str, np.ndarray]) -> Tuple[np.ndarray, List[dict]]:
         """Run two-stage detection and classification on single image."""
@@ -82,6 +86,11 @@ class TwoStageDamageDetector:
 
         detections = []
         boxes = results.boxes
+        masks_data = (
+            results.masks.data.cpu().numpy()
+            if getattr(results, "masks", None) is not None and results.masks is not None
+            else None
+        )
 
         for i in range(len(boxes)):
             box = boxes[i]
@@ -91,31 +100,44 @@ class TwoStageDamageDetector:
             det_cls_name = results.names.get(det_cls_id, str(det_cls_id))
 
             x1, y1, x2, y2 = xyxy
-            bw = x2 - x1
-            bh = y2 - y1
-            pad_w = bw * self.padding_ratio
-            pad_h = bh * self.padding_ratio
 
-            cx1 = max(0, int(x1 - pad_w))
-            cy1 = max(0, int(y1 - pad_h))
-            cx2 = min(orig_w, int(x2 + pad_w))
-            cy2 = min(orig_h, int(y2 + pad_h))
+            mask_bin = None
+            mask_area_ratio = None
+            if masks_data is not None and i < len(masks_data):
+                mask_bin = (masks_data[i] > 0.5).astype(np.uint8)
+                if mask_bin.shape != (orig_h, orig_w):
+                    mask_bin = cv2.resize(mask_bin, (orig_w, orig_h), interpolation=cv2.INTER_NEAREST)
+                mask_area_ratio = round(float(mask_bin.sum()) / max(float(orig_h * orig_w), 1.0), 6)
 
-            crop = img[cy1:cy2, cx1:cx2]
-            if crop.size == 0 or crop.shape[0] < 8 or crop.shape[1] < 8:
-                continue
+            if self.classifier is not None and self.transform is not None:
+                bw = x2 - x1
+                bh = y2 - y1
+                pad_w = bw * self.padding_ratio
+                pad_h = bh * self.padding_ratio
 
-            # Step 2: Classifier Refinement
-            crop_pil = Image.fromarray(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB))
-            crop_t = self.transform(crop_pil).unsqueeze(0).to(self.device)
+                cx1 = max(0, int(x1 - pad_w))
+                cy1 = max(0, int(y1 - pad_h))
+                cx2 = min(orig_w, int(x2 + pad_w))
+                cy2 = min(orig_h, int(y2 + pad_h))
 
-            with torch.no_grad():
-                with torch.amp.autocast(device_type="cuda" if self.device.type == "cuda" else "cpu"):
-                    probs = self.classifier.predict_proba(crop_t)[0].float().cpu().numpy()
+                crop = img[cy1:cy2, cx1:cx2]
+                if crop.size == 0 or crop.shape[0] < 8 or crop.shape[1] < 8:
+                    continue
 
-            clf_cls_id = int(np.argmax(probs))
-            clf_conf = float(probs[clf_cls_id])
-            clf_cls_name = CLASS_NAMES[clf_cls_id]
+                # Step 2: Classifier Refinement
+                crop_pil = Image.fromarray(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB))
+                crop_t = self.transform(crop_pil).unsqueeze(0).to(self.device)
+
+                with torch.no_grad():
+                    with torch.amp.autocast(device_type="cuda" if self.device.type == "cuda" else "cpu"):
+                        probs = self.classifier.predict_proba(crop_t)[0].float().cpu().numpy()
+
+                clf_cls_id = int(np.argmax(probs))
+                clf_conf = float(probs[clf_cls_id])
+                clf_cls_name = CLASS_NAMES[clf_cls_id]
+            else:
+                clf_cls_name = det_cls_name
+                clf_conf = det_conf
 
             record = {
                 "bbox_xyxy": [int(x1), int(y1), int(x2), int(y2)],
@@ -124,6 +146,8 @@ class TwoStageDamageDetector:
                 "classifier_class": clf_cls_name,
                 "classifier_conf": round(clf_conf, 3),
                 "agreement": (det_cls_name == clf_cls_name),
+                "mask_area_ratio": mask_area_ratio,
+                "_mask": mask_bin,
             }
             detections.append(record)
 

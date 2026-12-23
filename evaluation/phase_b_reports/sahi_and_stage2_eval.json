@@ -1,0 +1,106 @@
+{
+  "e2e_stage2_on_y26s": {
+    "pad_10pct": {
+      "padding_ratio": 0.1,
+      "total_images": 374,
+      "total_gt_boxes": 785,
+      "total_predicted_boxes": 847,
+      "geometrically_matched_crops": 575,
+      "unmatched_predicted_fp_crops": 272,
+      "missed_gt_boxes": 210,
+      "matched_crop_yolo_acc": 0.967,
+      "matched_crop_yolo_macro_f1": 0.9782,
+      "matched_crop_effnet_acc": 0.96,
+      "matched_crop_effnet_macro_f1": 0.9728,
+      "end_to_end_detector_only": {
+        "precision": 0.6623,
+        "recall": 0.7146,
+        "f1": 0.6875,
+        "tp": 561,
+        "fp": 286,
+        "fn": 224
+      },
+      "end_to_end_two_stage": {
+        "precision": 0.6529,
+        "recall": 0.7045,
+        "f1": 0.6777,
+        "tp": 553,
+        "fp": 294,
+        "fn": 232
+      }
+    }
+  },
+  "sahi_wbf_y26s": {
+    "metrics": {
+      "iou_type": "bbox",
+      "AP": 0.4195954258454312,
+      "AP50": 0.7279488324323196,
+      "AP75": 0.4137277921262904,
+      "AP_S": 0.07390816062317004,
+      "AP_M": 0.21305735840376022,
+      "AP_L": 0.4301456006113551,
+      "per_class_AP": {
+        "dent": 0.2979022659172217,
+        "scratch": 0.2874011981501947,
+        "crack": 0.21943434259875833,
+        "glass shatter": 0.5077317535954178,
+        "lamp broken": 0.5745280756567116,
+        "tire flat": 0.6305749191542829
+      },
+      "per_class_AP50": {
+        "dent": 0.5816456878952161,
+        "scratch": 0.5969760811189797,
+        "crack": 0.5110629260324093,
+        "glass shatter": 0.9311831723678217,
+        "lamp broken": 0.8554401738540477,
+        "tire flat": 0.8913849533254431
+      }
+    },
+    "paired_delta_vs_y26s": {
+      "AP": {
+        "baseline": 0.5740985168835593,
+        "candidate": 0.4195954258454312,
+        "delta_point": -0.1545030910381281,
+        "ci95_low": -0.17498298994640982,
+        "ci95_high": -0.13235109188644342
+      },
+      "AP50": {
+        "baseline": 0.7704281215646996,
+        "candidate": 0.7279488324323196,
+        "delta_point": -0.04247928913238008,
+        "ci95_low": -0.0607502411729884,
+        "ci95_high": -0.02462372484194495
+      },
+      "AP75": {
+        "baseline": 0.6058208667985799,
+        "candidate": 0.4137277921262904,
+        "delta_point": -0.19209307467228953,
+        "ci95_low": -0.2308728672185207,
+        "ci95_high": -0.14593928744783802
+      },
+      "AP_S": {
+        "baseline": 0.1011112567918108,
+        "candidate": 0.07390816062317004,
+        "delta_point": -0.02720309616864075,
+        "ci95_low": -0.10264106606672106,
+        "ci95_high": 0.013065104226623471
+      },
+      "AP_M": {
+        "baseline": 0.23012154063302345,
+        "candidate": 0.21305735840376022,
+        "delta_point": -0.01706418222926323,
+        "ci95_low": -0.056694227573641176,
+        "ci95_high": 0.025226043434550975
+      },
+      "AP_L": {
+        "baseline": 0.5886160647607785,
+        "candidate": 0.4301456006113551,
+        "delta_point": -0.15847046414942345,
+        "ci95_low": -0.1761184819995911,
+        "ci95_high": -0.13424479727831434
+      }
+    },
+    "ms_per_img": 219.88,
+    "fps": 4.55
+  }
+}

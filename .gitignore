@@ -32,7 +32,9 @@ data/Datasets/validation/
 data/processed/damage_crops/
 data/raw/
 
-# Temporary run artifacts
+# Temporary run artifacts & raw oversized JSON/Kaggle bundles (>100 MB GitHub cap)
 *.log
 scratch/
 catboost_info/
+VehicleDamagePhaseB/
+evaluation/phase_b_reports/*_preds.json

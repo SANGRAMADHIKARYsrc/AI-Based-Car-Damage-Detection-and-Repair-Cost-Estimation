@@ -1,0 +1,20 @@
+{
+  "yolo26s_seg_p2v2_1024": {
+    "save_dir": "/kaggle/working/VehicleDamagePhaseB/checkpoints/detection/yolo26s_seg_p2v2_1024",
+    "model_spec": "/kaggle/working/VehicleDamagePhaseB/checkpoints/detection/_scaled_configs/yolo26s_seg_p2v2_1024/yolo26s_seg_p2.yaml",
+    "pretrained": "yolo26s-seg.pt",
+    "status": "trained_complete"
+  },
+  "yolo11s_seg_p2v2_1024": {
+    "save_dir": "/kaggle/working/VehicleDamagePhaseB/checkpoints/detection/yolo11s_seg_p2v2_1024",
+    "model_spec": "/kaggle/working/VehicleDamagePhaseB/checkpoints/detection/_scaled_configs/yolo11s_seg_p2v2_1024/yolo11s_seg_p2.yaml",
+    "pretrained": "yolo11s-seg.pt",
+    "status": "trained_complete"
+  },
+  "rtdetr_l_800": {
+    "save_dir": "/kaggle/working/VehicleDamagePhaseB/checkpoints/detection/rtdetr_l_800",
+    "model_spec": "rtdetr-l.pt",
+    "pretrained": null,
+    "status": "trained_complete"
+  }
+}
