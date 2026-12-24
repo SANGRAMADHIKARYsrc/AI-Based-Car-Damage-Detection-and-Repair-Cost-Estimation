@@ -22,6 +22,23 @@ def _file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _hash_image_record(split_name: str, img_path: Path) -> Dict[str, Any]:
+    """Compute SHA-256, dimensions, and pHash record for one image."""
+    sha = _file_sha256(img_path)
+    with Image.open(img_path) as im:
+        width, height = im.size
+        phash_hex = str(imagehash.phash(im.convert("RGB")))
+    return {
+        "split": split_name,
+        "path": str(img_path),
+        "file_name": img_path.name,
+        "width": width,
+        "height": height,
+        "sha256": sha,
+        "phash": phash_hex,
+    }
+
+
 def build_split_manifest(
     split_dirs: Dict[str, Path],
     out_json: Path | None = None,
@@ -37,25 +54,47 @@ def build_split_manifest(
         )
         split_counts[split_name] = len(files)
         for img_path in files:
-            sha = _file_sha256(img_path)
-            with Image.open(img_path) as im:
-                width, height = im.size
-                phash_hex = str(imagehash.phash(im.convert("RGB")))
-            records.append(
-                {
-                    "split": split_name,
-                    "path": str(img_path),
-                    "file_name": img_path.name,
-                    "width": width,
-                    "height": height,
-                    "sha256": sha,
-                    "phash": phash_hex,
-                }
-            )
+            records.append(_hash_image_record(split_name, img_path))
 
     manifest = {
         "total_images": len(records),
         "splits": split_counts,
+        "records": records,
+    }
+    if out_json is not None:
+        out_path = Path(out_json)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return manifest
+
+
+def build_split_manifest_from_csv(
+    csv_path: Path,
+    root_dir: Path | None = None,
+    split_col: str = "split_stratified",
+    path_col: str = "relative_path",
+    out_json: Path | None = None,
+) -> Dict[str, Any]:
+    """Build SHA-256 and pHash manifest directly from a split metadata CSV."""
+    import pandas as pd
+
+    df = pd.read_csv(csv_path)
+    base_dir = Path(root_dir) if root_dir is not None else Path(csv_path).parent
+    records: List[Dict[str, Any]] = []
+    split_counts: Dict[str, int] = defaultdict(int)
+
+    for _, row in df.iterrows():
+        split_name = str(row[split_col])
+        rel = str(row[path_col]).replace("\\", "/")
+        img_path = Path(rel) if Path(rel).is_absolute() else (base_dir / rel)
+        if not img_path.exists():
+            continue
+        split_counts[split_name] += 1
+        records.append(_hash_image_record(split_name, img_path))
+
+    manifest = {
+        "total_images": len(records),
+        "splits": dict(split_counts),
         "records": records,
     }
     if out_json is not None:

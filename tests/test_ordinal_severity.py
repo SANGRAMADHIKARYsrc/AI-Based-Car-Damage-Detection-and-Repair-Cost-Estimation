@@ -80,3 +80,18 @@ def test_image_quality_gate_and_zero_detection_abstention():
     assert res_empty["abstain_for_review"] is True
     assert res_empty["severity_status"] == "abstain_no_detections"
     assert res_empty["overall_severity_grade"] == "unknown"
+
+
+def test_coral_probs_to_class_preserves_moderate_and_matches_logit_threshold():
+    from src.severity.ordinal import coral_probs_to_class
+
+    # Probability vector where argmax gives 0 (0.40) or 2 (0.35), but cumulative rank thresholding gives 1 (moderate):
+    # P(y > 0) = 0.25 + 0.35 = 0.60 > 0.5, P(y > 1) = 0.35 <= 0.5
+    probs_np = np.array([[0.40, 0.25, 0.35], [0.75, 0.20, 0.05], [0.10, 0.30, 0.60]], dtype=np.float32)
+    preds = coral_probs_to_class(probs_np, threshold=0.5)
+    assert preds.tolist() == [1, 0, 2]
+
+    # Must exactly match coral_logits_to_class on random CORAL logits
+    logits = torch.randn(32, 2)
+    probs_t = coral_logits_to_probs(logits)
+    assert torch.equal(coral_probs_to_class(probs_t), coral_logits_to_class(logits))

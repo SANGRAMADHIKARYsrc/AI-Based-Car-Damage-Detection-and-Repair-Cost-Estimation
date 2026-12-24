@@ -31,6 +31,28 @@ def _fmt_num(val: Any, digits: int = 4) -> str:
     return f"{float(val):.{digits}f}"
 
 
+def _math_num(val: Any, digits: int = 4) -> str:
+    if val is None:
+        return "---"
+    return f"${float(val):.{digits}f}$"
+
+
+def _fmt_pct_sd(entry: Any, digits: int = 2) -> str:
+    if not isinstance(entry, dict) or entry.get("mean") is None:
+        return "---"
+    mean_p = float(entry["mean"]) * 100.0
+    sd_p = float(entry.get("sample_sd", 0.0)) * 100.0
+    return f"{mean_p:.{digits}f}$\\pm${sd_p:.{digits}f}\\%"
+
+
+def _fmt_num_sd(entry: Any, digits: int = 4) -> str:
+    if not isinstance(entry, dict) or entry.get("mean") is None:
+        return "---"
+    mean_v = float(entry["mean"])
+    sd_v = float(entry.get("sample_sd", 0.0))
+    return f"{mean_v:.{digits}f}$\\pm${sd_v:.{digits}f}"
+
+
 def compile_phase_b_benchmark_tables(
     evaluation_dir: Path,
     phase_b_reports_dir: Path,
@@ -92,18 +114,24 @@ def compile_phase_b_benchmark_tables(
     # 2. Load optional Phase B reports
     cardd_pb = _load_json_if_exists(pb_root / "cardd_detection_summary.json") or {}
     sev_pb_ens = _load_json_if_exists(pb_root / "phase_b_severity_ensemble_test.json") or {}
+    sev_repro = _load_json_if_exists(pb_root / "severity_repro_summary.json") or {}
     fp_ks = _load_json_if_exists(pb_root / "fp_verifier_killswitch.json") or {}
     vh_pb = _load_json_if_exists(pb_root / "vehide_summary.json") or {}
     cddm_pb = _load_json_if_exists(pb_root / "cddm_benchmark.json") or {}
+    clean_pb = _load_json_if_exists(pb_root / "clean_car_eval.json") or {}
+    paired_inv_pb = _load_json_if_exists(pb_root / "paired_invoice_eval.json") or {}
 
     sev_pb_metrics = sev_pb_ens.get("test", sev_pb_ens.get("overall_metrics", {}))
     phase_b = {
         "detection_single_models": cardd_pb.get("single_models", {}),
         "detection_ensemble": cardd_pb.get("ensemble", {}),
+        "clean_car_eval": clean_pb,
         "fp_verifier_killswitch": fp_ks,
         "severity": sev_pb_metrics,
+        "severity_repro": sev_repro,
         "vehide": vh_pb,
         "cddm": cddm_pb,
+        "paired_invoice_eval": paired_inv_pb,
     }
 
     summary = {"baselines": baselines, "phase_b": phase_b}
@@ -124,7 +152,7 @@ def compile_phase_b_benchmark_tables(
         "\\textbf{Model} & \\textbf{Box AP} & \\textbf{Box AP50} & \\textbf{Mask AP} & \\textbf{Crack AP} \\\\",
         "\\midrule",
         "Wang et al.\\ DCN+ (R101) & $0.6060$ & $0.7880$ & $0.5700$ & $0.2960$ \\\\",
-        f"Phase A YOLOv8n ($640$) & ${_fmt_num(baselines['cardd_yolov8n']['mAP50_95'])}$ & ${_fmt_num(baselines['cardd_yolov8n']['mAP50'])}$ & --- & ${_fmt_num(baselines['cardd_yolov8n']['crack_AP'])}$ \\\\",
+        f"Phase A YOLOv8n ($640$) & {_math_num(baselines['cardd_yolov8n']['mAP50_95'])} & {_math_num(baselines['cardd_yolov8n']['mAP50'])} & --- & {_math_num(baselines['cardd_yolov8n']['crack_AP'])} \\\\",
     ]
 
     for m_name, m_data in phase_b["detection_single_models"].items():
@@ -133,14 +161,14 @@ def compile_phase_b_benchmark_tables(
         crack_ap = (bm.get("per_class_AP") or {}).get("crack")
         escaped_name = m_name.replace("_", "\\_")
         tex_lines.append(
-            f"{escaped_name} & ${_fmt_num(bm.get('AP'))}$ & ${_fmt_num(bm.get('AP50'))}$ & ${_fmt_num(sm.get('AP'))}$ & ${_fmt_num(crack_ap)}$ \\\\"
+            f"{escaped_name} & {_math_num(bm.get('AP'))} & {_math_num(bm.get('AP50'))} & {_math_num(sm.get('AP'))} & {_math_num(crack_ap)} \\\\"
         )
 
     sahi = phase_b["detection_ensemble"].get("sahi_wbf")
     if sahi:
         s_crack = (sahi.get("per_class_AP") or {}).get("crack")
         tex_lines.append(
-            f"SAHI+WBF Ensemble & ${_fmt_num(sahi.get('AP'))}$ & ${_fmt_num(sahi.get('AP50'))}$ & --- & ${_fmt_num(s_crack)}$ \\\\"
+            f"SAHI+WBF Ensemble & {_math_num(sahi.get('AP'))} & {_math_num(sahi.get('AP50'))} & --- & {_math_num(s_crack)} \\\\"
         )
 
     tex_lines.extend(
@@ -162,6 +190,14 @@ def compile_phase_b_benchmark_tables(
             f"Phase A CORAL ResNet-18 ($224$) & {_fmt_pct(baselines['severity_coral']['accuracy'])} & {_fmt_num(baselines['severity_coral']['macro_f1'])} & {_fmt_num(baselines['severity_coral']['qwk'])} & {_fmt_pct(baselines['severity_coral']['extreme_error_rate'])} \\\\",
         ]
     )
+
+    if sev_repro.get("conditions"):
+        for cond_key, cond_data in sev_repro["conditions"].items():
+            agg = cond_data.get("test_aggregate") or {}
+            lbl = str(cond_data.get("label", cond_key)).replace("_", "\\_")
+            tex_lines.append(
+                f"{lbl} (3-seed) & {_fmt_pct_sd(agg.get('accuracy'))} & {_fmt_num_sd(agg.get('macro_f1'))} & {_fmt_num_sd(agg.get('qwk'))} & {_fmt_pct_sd(agg.get('extreme_error_rate'))} \\\\"
+            )
 
     if sev_pb_metrics:
         tex_lines.append(

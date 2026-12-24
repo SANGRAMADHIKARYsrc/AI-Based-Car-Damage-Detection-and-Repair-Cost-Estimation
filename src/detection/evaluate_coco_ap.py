@@ -5,8 +5,11 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
+
+from PIL import Image
 
 import numpy as np
 from pycocotools.coco import COCO
@@ -306,3 +309,83 @@ def paired_bootstrap_coco_diff_ci(
                 "ci95_high": float(hi),
             }
     return summary
+
+
+def evaluate_combined_damaged_and_clean(
+    damaged_gt_json: Path,
+    damaged_pred_json: Path,
+    clean_images_dir: Path,
+    clean_preds_by_filename: Dict[str, Sequence[Dict[str, Any]]],
+    conf_threshold: float = 0.25,
+    iou_type: str = "bbox",
+) -> Dict[str, Any]:
+    """Evaluate damaged-only, clean-only (false-alarm rate), and combined damaged+clean COCO AP."""
+    gt_data = json.loads(Path(damaged_gt_json).read_text(encoding="utf-8"))
+    dmg_preds = json.loads(Path(damaged_pred_json).read_text(encoding="utf-8"))
+    dmg_filenames = {str(img["file_name"]) for img in gt_data.get("images", [])}
+
+    clean_files = sorted(
+        p for p in Path(clean_images_dir).rglob("*")
+        if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
+    )
+    clean_names = [p.name for p in clean_files]
+    overlap = dmg_filenames.intersection(set(clean_names))
+    if overlap:
+        raise ValueError(f"Clean image filenames overlap damaged GT split: {sorted(overlap)[:5]}")
+
+    damaged_metrics = evaluate_coco_predictions(damaged_gt_json, damaged_pred_json, iou_type=iou_type)
+
+    clean_with_det = 0
+    total_fp = 0
+    spurious_by_cat: Dict[str, int] = {}
+    cat_id_to_name = {int(c["id"]): str(c["name"]) for c in gt_data.get("categories", [])}
+
+    next_img_id = max([int(img["id"]) for img in gt_data.get("images", [])] + [0]) + 1
+    combined_images = list(gt_data.get("images", []))
+    combined_preds = list(dmg_preds)
+
+    for c_path in clean_files:
+        raw_dets = clean_preds_by_filename.get(c_path.name, clean_preds_by_filename.get(str(c_path), []))
+        retained = [d for d in raw_dets if float(d.get("score", 1.0)) >= conf_threshold]
+        if retained:
+            clean_with_det += 1
+            total_fp += len(retained)
+        for det in retained:
+            cid = int(det.get("category_id", 1))
+            cname = cat_id_to_name.get(cid, str(cid))
+            spurious_by_cat[cname] = spurious_by_cat.get(cname, 0) + 1
+
+        with Image.open(c_path) as im:
+            w, h = im.size
+        combined_images.append({"id": next_img_id, "file_name": c_path.name, "width": w, "height": h})
+        for det in raw_dets:
+            combined_preds.append({**det, "image_id": next_img_id})
+        next_img_id += 1
+
+    denom = len(clean_files)
+    clean_only = {
+        "conf_threshold": float(conf_threshold),
+        "numerator_clean_with_det": int(clean_with_det),
+        "denominator_clean_total": int(denom),
+        "clean_false_alarm_rate": round(float(clean_with_det / denom), 6) if denom > 0 else 0.0,
+        "specificity": round(float((denom - clean_with_det) / denom), 6) if denom > 0 else 0.0,
+        "total_false_detections": int(total_fp),
+        "false_detections_per_clean_image": round(float(total_fp / denom), 6) if denom > 0 else 0.0,
+        "spurious_detections_by_category": spurious_by_cat,
+        "note": "Class precision is uninformative on clean-only sets with zero true positives.",
+    }
+
+    combined_gt = {**gt_data, "images": combined_images}
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_p = Path(tmp_dir)
+        m_gt = tmp_p / "combined_gt.json"
+        m_pr = tmp_p / "combined_preds.json"
+        m_gt.write_text(json.dumps(combined_gt), encoding="utf-8")
+        m_pr.write_text(json.dumps(combined_preds), encoding="utf-8")
+        combined_metrics = evaluate_coco_predictions(m_gt, m_pr, iou_type=iou_type)
+
+    return {
+        "damaged_only": damaged_metrics,
+        "clean_only": clean_only,
+        "combined": combined_metrics,
+    }

@@ -281,6 +281,127 @@ print('[Compiled Tables]', compiled)
         )
     )
 
+    cells.append(
+        nbf.v4.new_code_cell(
+            """# Step 2 (Clean-Car & Copy-Paste D3) + Step 5 (Recall-Guarded Sobel Verifier + CarDD-VeHIDE Domain Adapt)
+import json
+from pathlib import Path
+from PIL import Image
+import numpy as np
+from src.detection.train_cloud_detector import train_cloud_detector, export_yolo_coco_predictions
+from src.detection.evaluate_coco_ap import evaluate_coco_predictions, evaluate_combined_damaged_and_clean
+from src.detection.train_domain_adapted import train_domain_adapted_detector
+from src.experiments.generalization_eval import evaluate_vehide_coco
+from src.classification.train_fp_verifier import (
+    compare_detector_vs_verified_e2e,
+    extract_predicted_crops_with_background,
+    fit_fp_verifier_model,
+    load_coco_boxes_by_filename,
+    predict_crop_probs_by_image,
+    tune_verifier_thresholds_on_val,
+)
+
+# 1. Clean-Car Benchmark (when clean/undamaged car directory is attached under /kaggle/input or /tmp)
+CLEAN_CAR_CANDIDATES = [
+    p for p in (
+        list(Path('/kaggle/input').rglob('clean_images'))
+        + [cardd_coco_dir / 'clean_images', Path('/tmp/cardd_clean_images')]
+    )
+    if p.exists()
+]
+PRIMARY_BEST = CKPT_DIR / PRIMARY_NAME / 'weights/best.pt'
+if CLEAN_CAR_CANDIDATES and PRIMARY_BEST.exists() and TEST_GT.exists():
+    from ultralytics import YOLO as _YOLO_CLEAN
+    clean_dir = CLEAN_CAR_CANDIDATES[0]
+    _mdl = _YOLO_CLEAN(str(PRIMARY_BEST))
+    clean_preds_map = {}
+    for cp in sorted(clean_dir.rglob('*')):
+        if cp.is_file() and cp.suffix.lower() in ('.jpg', '.jpeg', '.png'):
+            r = _mdl.predict(str(cp), imgsz=DET_IMGSZ, conf=0.001, device='0', verbose=False)[0]
+            dets = []
+            if r.boxes is not None and len(r.boxes) > 0:
+                for b, sc, cl in zip(r.boxes.xyxy.cpu().numpy(), r.boxes.conf.cpu().numpy(), r.boxes.cls.cpu().numpy()):
+                    dets.append({'category_id': int(cl) + 1, 'bbox': [float(b[0]), float(b[1]), float(max(b[2] - b[0], 0.0)), float(max(b[3] - b[1], 0.0))], 'score': float(sc)})
+            clean_preds_map[cp.name] = dets
+    clean_eval = evaluate_combined_damaged_and_clean(
+        damaged_gt_json=TEST_GT,
+        damaged_pred_json=REPORTS_DIR / f'{PRIMARY_NAME}_test_preds.json',
+        clean_images_dir=clean_dir,
+        clean_preds_by_filename=clean_preds_map,
+        conf_threshold=0.25,
+    )
+    REPORTS_DIR.joinpath('clean_car_eval.json').write_text(json.dumps(clean_eval, indent=2), encoding='utf-8')
+    print('[Clean-Car Audit]', clean_eval['clean_only'])
+
+# 2. Step 5A: Train 7-Class SobelFPVerifier + Val Threshold Sweep (<=1 pp scratch/dent recall drop)
+if PRIMARY_BEST.exists() and (cardd_coco_dir / 'annotations/instances_val2017.json').exists():
+    def _collect(split_name, gt_j, img_d):
+        tmp_p = Path(f'/tmp/fp_{split_name}.json')
+        export_yolo_coco_predictions(PRIMARY_BEST, img_d, gt_j, tmp_p, imgsz=DET_IMGSZ, conf=0.25, device='0')
+        gt_m, pred_m = load_coco_boxes_by_filename(gt_j, tmp_p, min_score=0.25)
+        samples = []
+        for fn, prs in pred_m.items():
+            ip = img_d / fn
+            if prs and ip.exists():
+                samples.extend(extract_predicted_crops_with_background(np.asarray(Image.open(ip).convert('RGB')), prs, gt_m.get(fn, [])))
+        return samples, gt_m, pred_m
+
+    tr_s, _, _ = _collect('train', cardd_coco_dir / 'annotations/instances_train2017.json', cardd_coco_dir / 'train2017')
+    va_s, va_gt, va_pr = _collect('val', cardd_coco_dir / 'annotations/instances_val2017.json', cardd_coco_dir / 'val2017')
+    v_ckpt = OUT_ROOT / 'checkpoints' / 'fp_verifier_convnext_small.pt'
+    fit_s = fit_fp_verifier_model(tr_s, va_s, out_ckpt=v_ckpt, backbone_name='convnext_small', epochs=10, batch_size=32)
+    va_probs = predict_crop_probs_by_image(v_ckpt, cardd_coco_dir / 'val2017', va_pr, device='cuda:0')
+    tuned = tune_verifier_thresholds_on_val(va_gt, va_pr, va_probs, max_recall_drop=0.01, guarded_classes=(0, 1))
+    out_ks = {'fit': fit_s, 'best_bg_reject_thr': tuned['best_bg_reject_thr'], 'val': tuned['best_result']}
+    if tuned['best_result']['verifier_improves_e2e']:
+        te_gt, te_pr = load_coco_boxes_by_filename(TEST_GT, REPORTS_DIR / f'{PRIMARY_NAME}_test_preds.json', min_score=0.25)
+        te_probs = predict_crop_probs_by_image(v_ckpt, TEST_IMG_DIR, te_pr, device='cuda:0')
+        out_ks['test'] = compare_detector_vs_verified_e2e(te_gt, te_pr, te_probs, bg_reject_thr=tuned['best_bg_reject_thr'], max_recall_drop=0.01, guarded_classes=(0, 1))
+    REPORTS_DIR.joinpath('fp_verifier_killswitch.json').write_text(json.dumps(out_ks, indent=2), encoding='utf-8')
+    print('[Step 5 Verifier]', out_ks)
+
+# 3. Step 5B: CarDD + VeHIDE Supervised Domain Adaptation
+VEHIDE_TR_JSON = Path('/tmp/car-damage-ai/data/annotations/instances_vehide_train.json')
+if VEHIDE_TR_JSON.exists() and VEHIDE_VAL_JSON.exists() and VEHIDE_ROOT is not None:
+    joint_name = f'{PRIMARY_NAME}_cardd_vehide'
+    da_res = train_domain_adapted_detector(
+        cardd_yolo_root=Path('/tmp/cardd_yolo_seg'),
+        vehide_train_json=VEHIDE_TR_JSON,
+        vehide_train_images_dir=Path(VEHIDE_ROOT),
+        joint_dataset_dir=Path('/tmp/cardd_vehide_joint_seg'),
+        project_dir=CKPT_DIR,
+        run_name=joint_name,
+        model_spec='configs/phase_b/yolo26_seg_p2.yaml',
+        scale=DET_SCALE,
+        pretrained=f'yolo26{DET_SCALE}-seg.pt',
+        imgsz=DET_IMGSZ,
+        epochs=max(DET_EPOCHS - 15, 45),
+        batch=DET_BATCH,
+        patience=12,
+        seed=42,
+        device=DET_DEVICE,
+    )
+    joint_best = CKPT_DIR / joint_name / 'weights/best.pt'
+    if joint_best.exists():
+        cd_p = REPORTS_DIR / f'{joint_name}_cardd_test_preds.json'
+        export_yolo_coco_predictions(joint_best, TEST_IMG_DIR, TEST_GT, cd_p, imgsz=DET_IMGSZ, conf=0.001, device='0')
+        cd_m = evaluate_coco_predictions(TEST_GT, cd_p, iou_type='bbox')
+        vh_p = REPORTS_DIR / f'{joint_name}_vehide_val_preds.json'
+        export_yolo_coco_predictions(joint_best, Path('/tmp/vehide_val_flat'), VEHIDE_VAL_JSON, vh_p, imgsz=DET_IMGSZ, conf=0.001, device='0')
+        vh_m = evaluate_vehide_coco(VEHIDE_VAL_JSON, vh_p, work_dir=Path('/tmp/vehide_da_eval'), iou_type='bbox')
+        REPORTS_DIR.joinpath('domain_adapted_summary.json').write_text(json.dumps({'cardd_test_box': cd_m, 'vehide_val': vh_m}, indent=2), encoding='utf-8')
+        print('[Domain Adaptation]', cd_m, vh_m['coco_metrics'])
+
+compiled = compile_phase_b_benchmark_tables(
+    evaluation_dir=Path('/tmp/car-damage-ai/evaluation'),
+    phase_b_reports_dir=REPORTS_DIR,
+    out_dir=REPORTS_DIR / 'compiled',
+)
+print('[Compiled Tables]', compiled)
+"""
+        )
+    )
+
     nb["cells"] = cells
     nb["metadata"] = {
         "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},

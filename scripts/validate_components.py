@@ -106,7 +106,12 @@ def generate_validation_csv(output_csv: Path, n_samples: int = 150, seed: int = 
             "confidence": round(res["confidence"], 4),
             "inference_method": res["method"],
             "copart_sector": res["copart_sector"],
-            "ground_truth_component": "",  # To be filled by user
+            "ground_truth_component": "",  # Primary annotator label
+            "ground_truth_side": "",  # left, right, center, or unknown
+            "obscured_panel": "",  # yes / no
+            "crosses_two_panels": "",  # yes / no
+            "annotator_b_component": "",  # Independent second annotator label
+            "annotator_b_side": "",
             "notes": "",
         })
 

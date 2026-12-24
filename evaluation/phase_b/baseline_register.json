@@ -1,0 +1,110 @@
+{
+  "environment": {
+    "recorded_utc": "2026-12-24T05:28:05.700576+00:00",
+    "git_sha": "0aa16df",
+    "python": "3.10.11",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "torch": "2.4.1+cu124",
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 2050",
+    "gpu_vram_gb": 4.0,
+    "ultralytics": "8.4.165"
+  },
+  "artifacts": [
+    {
+      "path": "models/classification/phase5_damage_classifier/best_classifier.pt",
+      "bytes": 52551232,
+      "sha256": "ac2d975f32de513723ed219aa07bc718c3b65e3f5be4d0d7102ac7599e31b389"
+    },
+    {
+      "path": "models/classification/phase5_damage_classifier/last_classifier.pt",
+      "bytes": 17661868,
+      "sha256": "a59b6b86c9d6fc704e33fdb04b218813a2add8728d5e92c67bebecd74f84f2b7"
+    },
+    {
+      "path": "models/detection/phase4_yolov8n_baseline/weights/best.pt",
+      "bytes": 6241123,
+      "sha256": "e7a586bb0a51ab91f61fbc74f7cb9abed3e6fa0c71933beb183057f02ca28ed2"
+    },
+    {
+      "path": "models/detection/phase4_yolov8n_baseline/weights/last.pt",
+      "bytes": 6241123,
+      "sha256": "ff61091c2a1c547f66fa9e90068ada14dcdc58e75480fe6640f7b829a721bfee"
+    },
+    {
+      "path": "models/detection/phase_b_rtdetr_l_800/weights/best.pt",
+      "bytes": 66282813,
+      "sha256": "0ab131a34619f889b212f6e06c173343c704147cf73089c42b90d08362166cd8"
+    },
+    {
+      "path": "models/detection/phase_b_yolo11s_seg_p2v2_1024/weights/best.pt",
+      "bytes": 20895126,
+      "sha256": "8f0be18ea11a8e02bd26649387e2b52092678ae6c536ec7a88ad0ff2aed62846"
+    },
+    {
+      "path": "models/detection/phase_b_yolo26s_seg_p2v2_1024/weights/best.pt",
+      "bytes": 23772003,
+      "sha256": "4bb6a530220b29b57ebff62ac004cf30654968c65b18ca300414f9211fb62c95"
+    },
+    {
+      "path": "models/detection/yolo26s_seg_p2_800/weights/best.pt",
+      "bytes": 111511565,
+      "sha256": "7b3dfa14cee042c55767e1b551aa2d259b1cd4f405b06fb29ae3c9745f0e7496"
+    },
+    {
+      "path": "models/severity/phase7_ordinal_model/best_ordinal_model.pt",
+      "bytes": 135055837,
+      "sha256": "2890715a11efafc237c45834af9c4278092969b6bd14f2edc0385509052eaf45"
+    },
+    {
+      "path": "models/severity/phase7_severity_model/best_severity_model.pt",
+      "bytes": 135059048,
+      "sha256": "b754c2b3ba772ad70bb1285db0c56a9f1ea8170e4eb671713fff75aac5c9024f"
+    },
+    {
+      "path": "models/cost/best_cost_model.joblib",
+      "bytes": 244350,
+      "sha256": "e71a6e26053d75c99d390fdea4ade20613687b7d429adc6b65fd483a79973ae8"
+    },
+    {
+      "path": "models/cost/cqr_calibrator.joblib",
+      "bytes": 141,
+      "sha256": "59750ff342e4cf054a103a889a189d50f143d9097969f5c1b4096808f44c1b4a"
+    },
+    {
+      "path": "models/cost/quantile_models.joblib",
+      "bytes": 1266875,
+      "sha256": "011248dde82cae290316ce5e6663931b5a1997f0497d81c56ebf8736c7e75ab9"
+    },
+    {
+      "path": "data/processed/severity_metadata_stratified.csv",
+      "bytes": 162665,
+      "sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd"
+    },
+    {
+      "path": "data/processed/cost_features_train.csv",
+      "bytes": 3354858,
+      "sha256": "53e3a5b11a853e64cadd25c7a21819d59176d6f5b937fd0f834df00ac3c9a2ca"
+    },
+    {
+      "path": "data/processed/cost_features_val.csv",
+      "bytes": 711131,
+      "sha256": "b0501183d885acb41bfb0557feb3010596dbae9eea45528d22285d4b7f31ea4e"
+    },
+    {
+      "path": "data/processed/cost_features_test.csv",
+      "bytes": 716096,
+      "sha256": "1b582b78ef03fd7d28dc3fec1e31c2ada566c9e2b2abe65c8d62c83cbd2b076b"
+    },
+    {
+      "path": "evaluation/phase_b_reports/local_cardd_test_bbox_gt.json",
+      "bytes": 144613,
+      "sha256": "4269132d2ca1613b2f18254a247919aa30b47e1b527b2f4ac0814d050f30d18b"
+    },
+    {
+      "path": "data/annotations/instances_vehide_val.json",
+      "bytes": 2682965,
+      "sha256": "560f92076d08e47e3a0538a45d493f241f170f3ad8aada765c35d9379a811ce3"
+    }
+  ]
+}

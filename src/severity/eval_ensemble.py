@@ -27,6 +27,7 @@ from src.severity.ordinal import (
     CoralSeverityClassifier,
     compute_ordinal_metrics,
     coral_logits_to_probs,
+    coral_probs_to_class,
 )
 
 
@@ -61,15 +62,20 @@ def _simplex_grid(n_models: int, step: float) -> List[Tuple[float, ...]]:
     return combos
 
 
+def _decode_probs(probs: np.ndarray, use_coral_decode: bool = True) -> np.ndarray:
+    return coral_probs_to_class(probs) if use_coral_decode else np.argmax(probs, axis=-1)
+
+
 def tune_ensemble_weights_on_val(
     val_probs_list: Sequence[np.ndarray],
     y_val: np.ndarray,
     step: float = 0.1,
+    use_coral_decode: bool = True,
 ) -> Tuple[List[float], Dict[str, float]]:
     """Grid-search simplex weights on validation probabilities only (maximizing QWK + Macro F1)."""
     n_models = len(val_probs_list)
     if n_models == 1:
-        y_pred = np.argmax(val_probs_list[0], axis=-1)
+        y_pred = _decode_probs(val_probs_list[0], use_coral_decode=use_coral_decode)
         return [1.0], compute_ordinal_metrics(y_val, y_pred)
 
     best_weights: List[float] = [1.0 / n_models] * n_models
@@ -78,7 +84,7 @@ def tune_ensemble_weights_on_val(
 
     for cand in _simplex_grid(n_models, step=step):
         blended = combine_weighted_probs(val_probs_list, cand)
-        y_pred = np.argmax(blended, axis=-1)
+        y_pred = _decode_probs(blended, use_coral_decode=use_coral_decode)
         metrics = compute_ordinal_metrics(y_val, y_pred)
         idx = np.arange(len(y_val))
         nll = float(-np.mean(np.log(np.clip(blended[idx, y_val], 1e-6, 1.0))))
@@ -196,14 +202,14 @@ def main() -> None:
         labels.append(label)
         y_val = yv
         y_test = yt
-        single_test_metrics[label] = compute_ordinal_metrics(yt, np.argmax(tp, axis=-1))
+        single_test_metrics[label] = compute_ordinal_metrics(yt, _decode_probs(tp, use_coral_decode=True))
 
     if not test_probs_list or y_val is None or y_test is None:
         raise FileNotFoundError("No valid checkpoints found for severity evaluation.")
 
-    weights, val_ens_metrics = tune_ensemble_weights_on_val(val_probs_list, y_val, step=0.05)
+    weights, val_ens_metrics = tune_ensemble_weights_on_val(val_probs_list, y_val, step=0.05, use_coral_decode=True)
     test_blended = combine_weighted_probs(test_probs_list, weights)
-    test_ens_metrics = compute_ordinal_metrics(y_test, np.argmax(test_blended, axis=-1))
+    test_ens_metrics = compute_ordinal_metrics(y_test, _decode_probs(test_blended, use_coral_decode=True))
 
     payload = {
         "tta_enabled": bool(args.tta),

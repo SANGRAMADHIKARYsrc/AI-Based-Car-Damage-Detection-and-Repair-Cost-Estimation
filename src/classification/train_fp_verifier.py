@@ -227,10 +227,12 @@ def _score_predictions(
     preds_by_image: Dict[str, List[Dict[str, Any]]],
     clean_image_names: Set[str],
     iou_thr: float = 0.50,
-) -> Dict[str, float]:
+) -> Dict[str, Any]:
     tp = 0
     fp = 0
     fn = 0
+    tp_by_cls: Dict[int, int] = {}
+    fn_by_cls: Dict[int, int] = {}
 
     for img_name, gts in gt_by_image.items():
         preds = sorted(preds_by_image.get(img_name, []), key=lambda d: float(d["score"]), reverse=True)
@@ -247,14 +249,27 @@ def _score_predictions(
                     best_idx = gi
             if best_idx >= 0:
                 matched_gt.add(best_idx)
+                cls_id = int(gts[best_idx]["label"])
                 tp += 1
+                tp_by_cls[cls_id] = tp_by_cls.get(cls_id, 0) + 1
             else:
                 fp += 1
-        fn += len(gts) - len(matched_gt)
+        for gi, gt in enumerate(gts):
+            if gi not in matched_gt:
+                cls_id = int(gt["label"])
+                fn += 1
+                fn_by_cls[cls_id] = fn_by_cls.get(cls_id, 0) + 1
 
     precision = float(tp / (tp + fp)) if (tp + fp) > 0 else 0.0
     recall = float(tp / (tp + fn)) if (tp + fn) > 0 else 0.0
     f1 = float((2 * precision * recall) / (precision + recall)) if (precision + recall) > 0 else 0.0
+
+    per_class_recall: Dict[str, float] = {}
+    for cls_id in sorted(set(tp_by_cls) | set(fn_by_cls)):
+        c_tp = tp_by_cls.get(cls_id, 0)
+        c_fn = fn_by_cls.get(cls_id, 0)
+        c_name = CLASS_NAMES[cls_id] if 0 <= cls_id < len(CLASS_NAMES) else str(cls_id)
+        per_class_recall[c_name] = round(float(c_tp / (c_tp + c_fn)) if (c_tp + c_fn) > 0 else 0.0, 4)
 
     if clean_image_names:
         zero_fp = sum(1 for name in clean_image_names if len(preds_by_image.get(name, [])) == 0)
@@ -270,6 +285,7 @@ def _score_predictions(
         "recall": recall,
         "f1": f1,
         "clean_specificity": clean_spec,
+        "per_class_recall": per_class_recall,
     }
 
 
@@ -281,8 +297,10 @@ def compare_detector_vs_verified_e2e(
     bg_reject_thr: float = 0.50,
     cls_override_thr: float = 0.75,
     eval_iou_thr: float = 0.50,
+    max_recall_drop: float = 0.01,
+    guarded_classes: Sequence[int] = (0, 1),
 ) -> Dict[str, Any]:
-    """Compare detector-only vs 7-class verified end-to-end F1 + clean specificity (kill-switch)."""
+    """Compare detector-only vs 7-class verified E2E F1 + clean specificity + recall guard."""
     clean_set = clean_image_names or set()
     det_metrics = _score_predictions(gt_by_image, det_preds_by_image, clean_set, iou_thr=eval_iou_thr)
 
@@ -312,14 +330,71 @@ def compare_detector_vs_verified_e2e(
         verified_preds[img_name] = kept
 
     ver_metrics = _score_predictions(gt_by_image, verified_preds, clean_set, iou_thr=eval_iou_thr)
+
+    recall_drops: Dict[str, float] = {}
+    recall_guard_passed = True
+    for cls_id in guarded_classes:
+        c_name = CLASS_NAMES[cls_id] if 0 <= cls_id < len(CLASS_NAMES) else str(cls_id)
+        if c_name in det_metrics["per_class_recall"]:
+            drop = float(det_metrics["per_class_recall"][c_name] - ver_metrics["per_class_recall"].get(c_name, 0.0))
+            recall_drops[c_name] = round(drop, 4)
+            if drop > max_recall_drop:
+                recall_guard_passed = False
+
     improves = bool(
-        ver_metrics["f1"] > det_metrics["f1"]
+        recall_guard_passed
+        and ver_metrics["f1"] > det_metrics["f1"]
         and ver_metrics["clean_specificity"] >= det_metrics["clean_specificity"]
     )
     return {
         "detector_only": det_metrics,
         "verified": ver_metrics,
+        "guarded_recall_drops": recall_drops,
+        "max_recall_drop_allowed": float(max_recall_drop),
+        "recall_guard_passed": recall_guard_passed,
         "verifier_improves_e2e": improves,
+    }
+
+
+def tune_verifier_thresholds_on_val(
+    gt_by_image: Dict[str, List[Dict[str, Any]]],
+    det_preds_by_image: Dict[str, List[Dict[str, Any]]],
+    verifier_probs_by_image: Dict[str, List[Sequence[float]]],
+    clean_image_names: Optional[Set[str]] = None,
+    candidate_thrs: Sequence[float] = (0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.85, 0.90),
+    max_recall_drop: float = 0.01,
+    guarded_classes: Sequence[int] = (0, 1),
+) -> Dict[str, Any]:
+    """Grid-search bg_reject_thr strictly on val enforcing recall tolerance and F1 gain."""
+    best_thr = float(candidate_thrs[0])
+    best_res: Optional[Dict[str, Any]] = None
+    best_score = -1e9
+    sweep: List[Dict[str, Any]] = []
+
+    for thr in candidate_thrs:
+        res = compare_detector_vs_verified_e2e(
+            gt_by_image=gt_by_image,
+            det_preds_by_image=det_preds_by_image,
+            verifier_probs_by_image=verifier_probs_by_image,
+            clean_image_names=clean_image_names,
+            bg_reject_thr=float(thr),
+            max_recall_drop=max_recall_drop,
+            guarded_classes=guarded_classes,
+        )
+        sweep.append({"bg_reject_thr": float(thr), **res})
+        score = res["verified"]["f1"] + (1.0 if res["verifier_improves_e2e"] else 0.0) + 0.05 * res["verified"]["clean_specificity"]
+        if res["recall_guard_passed"] and score > best_score:
+            best_score = score
+            best_thr = float(thr)
+            best_res = res
+
+    if best_res is None:
+        best_thr = float(candidate_thrs[-1])
+        best_res = sweep[-1]
+    return {
+        "best_bg_reject_thr": best_thr,
+        "best_result": best_res,
+        "sweep": sweep,
     }
 
 

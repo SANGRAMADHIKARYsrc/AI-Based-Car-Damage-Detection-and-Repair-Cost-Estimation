@@ -1,0 +1,2942 @@
+[
+  {
+    "index": 0,
+    "image_id": "download (3)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/download (3).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.909381,
+      0.05707,
+      0.033549
+    ]
+  },
+  {
+    "index": 1,
+    "image_id": "images (23)",
+    "relative_path": "data/Datasets/data3a/training/03-severe/images (23).jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.051246,
+      0.082991,
+      0.865763
+    ]
+  },
+  {
+    "index": 2,
+    "image_id": "0053",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0053.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.90239,
+      0.061296,
+      0.036313
+    ]
+  },
+  {
+    "index": 3,
+    "image_id": "0011",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/0011.jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.791732,
+      0.124322,
+      0.083946
+    ]
+  },
+  {
+    "index": 4,
+    "image_id": "0275",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0275.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.258316,
+      0.241626,
+      0.500058
+    ]
+  },
+  {
+    "index": 5,
+    "image_id": "images (34)",
+    "relative_path": "data/Datasets/data3a/training/03-severe/images (34).jpeg",
+    "y_true": 2,
+    "y_pred": 0,
+    "probs": [
+      0.710316,
+      0.165286,
+      0.124398
+    ]
+  },
+  {
+    "index": 6,
+    "image_id": "616576435732408489aa3b5c24e17de6_thb",
+    "relative_path": "data/Datasets/data3a/training/03-severe/616576435732408489aa3b5c24e17de6_thb.jpg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.022189,
+      0.038968,
+      0.938842
+    ]
+  },
+  {
+    "index": 7,
+    "image_id": "images (40)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (40).jpeg",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.008556,
+      0.015618,
+      0.975826
+    ]
+  },
+  {
+    "index": 8,
+    "image_id": "0385",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0385.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.141453,
+      0.179637,
+      0.67891
+    ]
+  },
+  {
+    "index": 9,
+    "image_id": "ef2b325bcc164d6a8e834a57448b9343_thb",
+    "relative_path": "data/Datasets/data3a/training/01-minor/ef2b325bcc164d6a8e834a57448b9343_thb.jpg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.867872,
+      0.081763,
+      0.050365
+    ]
+  },
+  {
+    "index": 10,
+    "image_id": "images - 2022-12-12T151414.507",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images - 2022-12-12T151414.507.jpeg",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.89363,
+      0.066555,
+      0.039815
+    ]
+  },
+  {
+    "index": 11,
+    "image_id": "0216",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0216.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.07582,
+      0.114793,
+      0.809387
+    ]
+  },
+  {
+    "index": 12,
+    "image_id": "download (26)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/download (26).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.909702,
+      0.056875,
+      0.033423
+    ]
+  },
+  {
+    "index": 13,
+    "image_id": "0035",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/0035.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.742505,
+      0.149707,
+      0.107788
+    ]
+  },
+  {
+    "index": 14,
+    "image_id": "0286",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0286.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.200863,
+      0.218253,
+      0.580884
+    ]
+  },
+  {
+    "index": 15,
+    "image_id": "0191",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0191.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.907922,
+      0.057954,
+      0.034124
+    ]
+  },
+  {
+    "index": 16,
+    "image_id": "0009",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0009.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.882777,
+      0.07301,
+      0.044214
+    ]
+  },
+  {
+    "index": 17,
+    "image_id": "0163",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0163.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.152467,
+      0.188076,
+      0.659457
+    ]
+  },
+  {
+    "index": 18,
+    "image_id": "0080",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0080.jpeg",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.270663,
+      0.245143,
+      0.484194
+    ]
+  },
+  {
+    "index": 19,
+    "image_id": "images - 2022-12-12T151418.948",
+    "relative_path": "data/Datasets/data3a/validation/03-severe/images - 2022-12-12T151418.948.jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.020438,
+      0.036071,
+      0.94349
+    ]
+  },
+  {
+    "index": 20,
+    "image_id": "0055",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0055.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.249895,
+      0.238941,
+      0.511164
+    ]
+  },
+  {
+    "index": 21,
+    "image_id": "images - 2022-12-13T215957.318",
+    "relative_path": "data/Datasets/data3a/training/03-severe/images - 2022-12-13T215957.318.jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.012988,
+      0.023411,
+      0.9636
+    ]
+  },
+  {
+    "index": 22,
+    "image_id": "0146",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0146.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.600293,
+      0.211422,
+      0.188285
+    ]
+  },
+  {
+    "index": 23,
+    "image_id": "0215",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0215.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.647898,
+      0.192919,
+      0.159183
+    ]
+  },
+  {
+    "index": 24,
+    "image_id": "0049",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0049.jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.056208,
+      0.08979,
+      0.854003
+    ]
+  },
+  {
+    "index": 25,
+    "image_id": "563c8da63e1b4b4dbcc0fe6581b224a1_thb",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/563c8da63e1b4b4dbcc0fe6581b224a1_thb.jpg",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.007677,
+      0.014048,
+      0.978276
+    ]
+  },
+  {
+    "index": 26,
+    "image_id": "download (24)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/download (24).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.732486,
+      0.154647,
+      0.112867
+    ]
+  },
+  {
+    "index": 27,
+    "image_id": "0150",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0150.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.044992,
+      0.074135,
+      0.880873
+    ]
+  },
+  {
+    "index": 28,
+    "image_id": "0336",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0336.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.056728,
+      0.090491,
+      0.852781
+    ]
+  },
+  {
+    "index": 29,
+    "image_id": "0036",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/0036.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.665073,
+      0.185677,
+      0.149251
+    ]
+  },
+  {
+    "index": 30,
+    "image_id": "0179",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0179.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.603452,
+      0.21027,
+      0.186278
+    ]
+  },
+  {
+    "index": 31,
+    "image_id": "0023",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/0023.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.890432,
+      0.068464,
+      0.041104
+    ]
+  },
+  {
+    "index": 32,
+    "image_id": "0217",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0217.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.928113,
+      0.045614,
+      0.026274
+    ]
+  },
+  {
+    "index": 33,
+    "image_id": "0062",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0062.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.922164,
+      0.049272,
+      0.028564
+    ]
+  },
+  {
+    "index": 34,
+    "image_id": "0317",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0317.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.034147,
+      0.057989,
+      0.907864
+    ]
+  },
+  {
+    "index": 35,
+    "image_id": "images (26)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/images (26).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.964571,
+      0.022795,
+      0.012634
+    ]
+  },
+  {
+    "index": 36,
+    "image_id": "0106",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0106.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.886955,
+      0.070533,
+      0.042512
+    ]
+  },
+  {
+    "index": 37,
+    "image_id": "0012",
+    "relative_path": "data/Datasets/data3a/validation/03-severe/0012.JPEG",
+    "y_true": 2,
+    "y_pred": 1,
+    "probs": [
+      0.301711,
+      0.251918,
+      0.446371
+    ]
+  },
+  {
+    "index": 38,
+    "image_id": "0292",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0292.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.406084,
+      0.256388,
+      0.337528
+    ]
+  },
+  {
+    "index": 39,
+    "image_id": "0131",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0131.jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.904097,
+      0.060267,
+      0.035636
+    ]
+  },
+  {
+    "index": 40,
+    "image_id": "0166",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0166.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.037589,
+      0.063224,
+      0.899187
+    ]
+  },
+  {
+    "index": 41,
+    "image_id": "0323",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0323.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.015837,
+      0.028316,
+      0.955847
+    ]
+  },
+  {
+    "index": 42,
+    "image_id": "0106",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0106.JPEG",
+    "y_true": 2,
+    "y_pred": 1,
+    "probs": [
+      0.292382,
+      0.250181,
+      0.457437
+    ]
+  },
+  {
+    "index": 43,
+    "image_id": "0318",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0318.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.094131,
+      0.135623,
+      0.770247
+    ]
+  },
+  {
+    "index": 44,
+    "image_id": "images (33)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/images (33).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.908897,
+      0.057363,
+      0.03374
+    ]
+  },
+  {
+    "index": 45,
+    "image_id": "0250",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0250.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.054271,
+      0.08716,
+      0.858569
+    ]
+  },
+  {
+    "index": 46,
+    "image_id": "0014",
+    "relative_path": "data/Datasets/data3a/validation/03-severe/0014.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.018115,
+      0.032181,
+      0.949704
+    ]
+  },
+  {
+    "index": 47,
+    "image_id": "0220",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0220.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.606835,
+      0.209023,
+      0.184141
+    ]
+  },
+  {
+    "index": 48,
+    "image_id": "0044",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0044.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.157065,
+      0.191417,
+      0.651518
+    ]
+  },
+  {
+    "index": 49,
+    "image_id": "0326",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0326.JPEG",
+    "y_true": 2,
+    "y_pred": 1,
+    "probs": [
+      0.277854,
+      0.24697,
+      0.475176
+    ]
+  },
+  {
+    "index": 50,
+    "image_id": "images (26)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (26).jpeg",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.150583,
+      0.186678,
+      0.662739
+    ]
+  },
+  {
+    "index": 51,
+    "image_id": "0175",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0175.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.954284,
+      0.029301,
+      0.016415
+    ]
+  },
+  {
+    "index": 52,
+    "image_id": "0041",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0041.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.856266,
+      0.088488,
+      0.055246
+    ]
+  },
+  {
+    "index": 53,
+    "image_id": "0110",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0110.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.010463,
+      0.018996,
+      0.970541
+    ]
+  },
+  {
+    "index": 54,
+    "image_id": "images (25)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (25).jpeg",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.316648,
+      0.254194,
+      0.429157
+    ]
+  },
+  {
+    "index": 55,
+    "image_id": "0194",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0194.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.350534,
+      0.257204,
+      0.392261
+    ]
+  },
+  {
+    "index": 56,
+    "image_id": "0264",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0264.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.922304,
+      0.049186,
+      0.02851
+    ]
+  },
+  {
+    "index": 57,
+    "image_id": "0224",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0224.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.056104,
+      0.08965,
+      0.854246
+    ]
+  },
+  {
+    "index": 58,
+    "image_id": "0231",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0231.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.78686,
+      0.126914,
+      0.086226
+    ]
+  },
+  {
+    "index": 59,
+    "image_id": "ff6f1e2cd433470f94e54c7aeb7da545_thb",
+    "relative_path": "data/Datasets/data3a/validation/03-severe/ff6f1e2cd433470f94e54c7aeb7da545_thb.jpg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.050962,
+      0.082596,
+      0.866442
+    ]
+  },
+  {
+    "index": 60,
+    "image_id": "0168",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0168.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.431122,
+      0.253962,
+      0.314916
+    ]
+  },
+  {
+    "index": 61,
+    "image_id": "images (48)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (48).jpeg",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.80874,
+      0.115146,
+      0.076114
+    ]
+  },
+  {
+    "index": 62,
+    "image_id": "0180",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0180.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.046441,
+      0.076215,
+      0.877344
+    ]
+  },
+  {
+    "index": 63,
+    "image_id": "images (73)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (73).jpeg",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.620494,
+      0.203863,
+      0.175642
+    ]
+  },
+  {
+    "index": 64,
+    "image_id": "0189",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0189.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.204572,
+      0.220142,
+      0.575287
+    ]
+  },
+  {
+    "index": 65,
+    "image_id": "0088",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0088.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.597595,
+      0.212398,
+      0.190007
+    ]
+  },
+  {
+    "index": 66,
+    "image_id": "download (20)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/download (20).jpeg",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.288558,
+      0.249397,
+      0.462045
+    ]
+  },
+  {
+    "index": 67,
+    "image_id": "images - 2022-12-12T151413.288",
+    "relative_path": "data/Datasets/data3a/validation/03-severe/images - 2022-12-12T151413.288.jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.020051,
+      0.035426,
+      0.944523
+    ]
+  },
+  {
+    "index": 68,
+    "image_id": "0301",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0301.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.518777,
+      0.236998,
+      0.244225
+    ]
+  },
+  {
+    "index": 69,
+    "image_id": "0213",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0213.jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.545878,
+      0.229431,
+      0.224691
+    ]
+  },
+  {
+    "index": 70,
+    "image_id": "0223",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0223.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.337847,
+      0.256413,
+      0.40574
+    ]
+  },
+  {
+    "index": 71,
+    "image_id": "0148",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0148.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.66027,
+      0.187731,
+      0.151999
+    ]
+  },
+  {
+    "index": 72,
+    "image_id": "images (75)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (75).jpeg",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.059507,
+      0.094202,
+      0.84629
+    ]
+  },
+  {
+    "index": 73,
+    "image_id": "0091",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0091.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.565406,
+      0.223383,
+      0.211211
+    ]
+  },
+  {
+    "index": 74,
+    "image_id": "0092",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0092.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.902218,
+      0.0614,
+      0.036382
+    ]
+  },
+  {
+    "index": 75,
+    "image_id": "images (44)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/images (44).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.887736,
+      0.070069,
+      0.042196
+    ]
+  },
+  {
+    "index": 76,
+    "image_id": "0216",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0216.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.91741,
+      0.052182,
+      0.030408
+    ]
+  },
+  {
+    "index": 77,
+    "image_id": "0012",
+    "relative_path": "data/Datasets/data3a/validation/02-moderate/0012.jpeg",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.666811,
+      0.184928,
+      0.148261
+    ]
+  },
+  {
+    "index": 78,
+    "image_id": "images (52)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/images (52).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.921883,
+      0.049444,
+      0.028673
+    ]
+  },
+  {
+    "index": 79,
+    "image_id": "0174",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0174.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.262548,
+      0.242887,
+      0.494565
+    ]
+  },
+  {
+    "index": 80,
+    "image_id": "0133",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0133.JPEG",
+    "y_true": 2,
+    "y_pred": 1,
+    "probs": [
+      0.331676,
+      0.255886,
+      0.412438
+    ]
+  },
+  {
+    "index": 81,
+    "image_id": "0099",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0099.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.165518,
+      0.197284,
+      0.637197
+    ]
+  },
+  {
+    "index": 82,
+    "image_id": "0284",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0284.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.242017,
+      0.236211,
+      0.521773
+    ]
+  },
+  {
+    "index": 83,
+    "image_id": "0132",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0132.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.810846,
+      0.113996,
+      0.075159
+    ]
+  },
+  {
+    "index": 84,
+    "image_id": "0e780a7b917f4ed4ba5d5f4dfd9907d4_thb",
+    "relative_path": "data/Datasets/data3a/validation/02-moderate/0e780a7b917f4ed4ba5d5f4dfd9907d4_thb.jpg",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.751365,
+      0.145273,
+      0.103362
+    ]
+  },
+  {
+    "index": 85,
+    "image_id": "images (100)",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/images (100).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.964637,
+      0.022753,
+      0.01261
+    ]
+  },
+  {
+    "index": 86,
+    "image_id": "0019",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0019.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.015181,
+      0.027194,
+      0.957625
+    ]
+  },
+  {
+    "index": 87,
+    "image_id": "0253",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0253.jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.777713,
+      0.131734,
+      0.090553
+    ]
+  },
+  {
+    "index": 88,
+    "image_id": "0017",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0017.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.018115,
+      0.032181,
+      0.949704
+    ]
+  },
+  {
+    "index": 89,
+    "image_id": "0186",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0186.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.12257,
+      0.163652,
+      0.713778
+    ]
+  },
+  {
+    "index": 90,
+    "image_id": "0072",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0072.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.7834,
+      0.128744,
+      0.087856
+    ]
+  },
+  {
+    "index": 91,
+    "image_id": "images - 2022-12-13T215956.943",
+    "relative_path": "data/Datasets/data3a/training/03-severe/images - 2022-12-13T215956.943.jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.005107,
+      0.009414,
+      0.985479
+    ]
+  },
+  {
+    "index": 92,
+    "image_id": "0228",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0228.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.12278,
+      0.163841,
+      0.713379
+    ]
+  },
+  {
+    "index": 93,
+    "image_id": "0001",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0001.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.016777,
+      0.029916,
+      0.953307
+    ]
+  },
+  {
+    "index": 94,
+    "image_id": "0015",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0015.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.927327,
+      0.046098,
+      0.026575
+    ]
+  },
+  {
+    "index": 95,
+    "image_id": "0051",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0051.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.97533,
+      0.015935,
+      0.008734
+    ]
+  },
+  {
+    "index": 96,
+    "image_id": "0139",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0139.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.643653,
+      0.194665,
+      0.161682
+    ]
+  },
+  {
+    "index": 97,
+    "image_id": "images (50)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/images (50).jpeg",
+    "y_true": 0,
+    "y_pred": 1,
+    "probs": [
+      0.342147,
+      0.256725,
+      0.401127
+    ]
+  },
+  {
+    "index": 98,
+    "image_id": "0046",
+    "relative_path": "data/Datasets/data3a/validation/03-severe/0046.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.132902,
+      0.172643,
+      0.694455
+    ]
+  },
+  {
+    "index": 99,
+    "image_id": "0192",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0192.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.927458,
+      0.046017,
+      0.026525
+    ]
+  },
+  {
+    "index": 100,
+    "image_id": "0157",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0157.JPEG",
+    "y_true": 2,
+    "y_pred": 1,
+    "probs": [
+      0.300581,
+      0.251721,
+      0.447699
+    ]
+  },
+  {
+    "index": 101,
+    "image_id": "0133",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0133.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.733442,
+      0.154179,
+      0.112379
+    ]
+  },
+  {
+    "index": 102,
+    "image_id": "0021",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0021.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.869432,
+      0.080853,
+      0.049715
+    ]
+  },
+  {
+    "index": 103,
+    "image_id": "0024",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/0024.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.855543,
+      0.088904,
+      0.055553
+    ]
+  },
+  {
+    "index": 104,
+    "image_id": "0017",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/0017.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.754272,
+      0.143805,
+      0.101923
+    ]
+  },
+  {
+    "index": 105,
+    "image_id": "images - 2022-12-13T215957.142",
+    "relative_path": "data/Datasets/data3a/training/03-severe/images - 2022-12-13T215957.142.jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.00383,
+      0.007086,
+      0.989084
+    ]
+  },
+  {
+    "index": 106,
+    "image_id": "0113",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0113.JPEG",
+    "y_true": 2,
+    "y_pred": 1,
+    "probs": [
+      0.327307,
+      0.255454,
+      0.417239
+    ]
+  },
+  {
+    "index": 107,
+    "image_id": "images (84)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (84).jpeg",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.019298,
+      0.034168,
+      0.946534
+    ]
+  },
+  {
+    "index": 108,
+    "image_id": "0261",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0261.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.86607,
+      0.082813,
+      0.051118
+    ]
+  },
+  {
+    "index": 109,
+    "image_id": "download (4)",
+    "relative_path": "data/Datasets/data3a/training/03-severe/download (4).jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.00961,
+      0.017489,
+      0.972901
+    ]
+  },
+  {
+    "index": 110,
+    "image_id": "0054",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0054.jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.706888,
+      0.166894,
+      0.126217
+    ]
+  },
+  {
+    "index": 111,
+    "image_id": "0202",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0202.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.012889,
+      0.023238,
+      0.963873
+    ]
+  },
+  {
+    "index": 112,
+    "image_id": "images (57)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (57).jpeg",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.92902,
+      0.045054,
+      0.025926
+    ]
+  },
+  {
+    "index": 113,
+    "image_id": "0114",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0114.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.019484,
+      0.034479,
+      0.946038
+    ]
+  },
+  {
+    "index": 114,
+    "image_id": "images (109)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (109).jpeg",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.017267,
+      0.030748,
+      0.951986
+    ]
+  },
+  {
+    "index": 115,
+    "image_id": "0154",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0154.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.012235,
+      0.0221,
+      0.965665
+    ]
+  },
+  {
+    "index": 116,
+    "image_id": "0054",
+    "relative_path": "data/Datasets/data3a/validation/03-severe/0054.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.011195,
+      0.020282,
+      0.968523
+    ]
+  },
+  {
+    "index": 117,
+    "image_id": "0122",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0122.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.310161,
+      0.253281,
+      0.436559
+    ]
+  },
+  {
+    "index": 118,
+    "image_id": "0244",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0244.JPEG",
+    "y_true": 2,
+    "y_pred": 1,
+    "probs": [
+      0.432889,
+      0.253746,
+      0.313365
+    ]
+  },
+  {
+    "index": 119,
+    "image_id": "0284",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0284.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.508165,
+      0.239684,
+      0.252151
+    ]
+  },
+  {
+    "index": 120,
+    "image_id": "0141",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0141.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.508897,
+      0.239504,
+      0.251599
+    ]
+  },
+  {
+    "index": 121,
+    "image_id": "0053",
+    "relative_path": "data/Datasets/data3a/validation/02-moderate/0053.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.075547,
+      0.114464,
+      0.809989
+    ]
+  },
+  {
+    "index": 122,
+    "image_id": "0242",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0242.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.645667,
+      0.193839,
+      0.160494
+    ]
+  },
+  {
+    "index": 123,
+    "image_id": "0149",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0149.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.854818,
+      0.089321,
+      0.055861
+    ]
+  },
+  {
+    "index": 124,
+    "image_id": "0022",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/0022.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.837546,
+      0.09916,
+      0.063293
+    ]
+  },
+  {
+    "index": 125,
+    "image_id": "0148",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0148.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.022965,
+      0.040243,
+      0.936792
+    ]
+  },
+  {
+    "index": 126,
+    "image_id": "images (79)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/images (79).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.719274,
+      0.161036,
+      0.119689
+    ]
+  },
+  {
+    "index": 127,
+    "image_id": "0007",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0007.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.109082,
+      0.150981,
+      0.739937
+    ]
+  },
+  {
+    "index": 128,
+    "image_id": "images (13)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/images (13).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.882372,
+      0.073249,
+      0.044379
+    ]
+  },
+  {
+    "index": 129,
+    "image_id": "0049",
+    "relative_path": "data/Datasets/data3a/validation/03-severe/0049.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.081042,
+      0.12097,
+      0.797988
+    ]
+  },
+  {
+    "index": 130,
+    "image_id": "0044",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/0044.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.876364,
+      0.076791,
+      0.046844
+    ]
+  },
+  {
+    "index": 131,
+    "image_id": "download (18)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/download (18).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.831067,
+      0.102803,
+      0.06613
+    ]
+  },
+  {
+    "index": 132,
+    "image_id": "0292",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0292.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.094548,
+      0.136071,
+      0.769381
+    ]
+  },
+  {
+    "index": 133,
+    "image_id": "0152",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0152.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.060166,
+      0.095074,
+      0.84476
+    ]
+  },
+  {
+    "index": 134,
+    "image_id": "0177",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0177.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.021114,
+      0.037192,
+      0.941694
+    ]
+  },
+  {
+    "index": 135,
+    "image_id": "images (50)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (50).jpeg",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.953684,
+      0.029679,
+      0.016637
+    ]
+  },
+  {
+    "index": 136,
+    "image_id": "0359",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0359.JPEG",
+    "y_true": 2,
+    "y_pred": 1,
+    "probs": [
+      0.405112,
+      0.256458,
+      0.33843
+    ]
+  },
+  {
+    "index": 137,
+    "image_id": "0308",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0308.jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.034276,
+      0.058187,
+      0.907537
+    ]
+  },
+  {
+    "index": 138,
+    "image_id": "images (74)",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/images (74).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.908085,
+      0.057855,
+      0.03406
+    ]
+  },
+  {
+    "index": 139,
+    "image_id": "0182",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0182.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.394538,
+      0.257097,
+      0.348365
+    ]
+  },
+  {
+    "index": 140,
+    "image_id": "images (75)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/images (75).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.943839,
+      0.035854,
+      0.020308
+    ]
+  },
+  {
+    "index": 141,
+    "image_id": "0038",
+    "relative_path": "data/Datasets/data3a/validation/02-moderate/0038.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.573307,
+      0.2208,
+      0.205892
+    ]
+  },
+  {
+    "index": 142,
+    "image_id": "images (86)",
+    "relative_path": "data/Datasets/data3a/training/03-severe/images (86).jpeg",
+    "y_true": 2,
+    "y_pred": 0,
+    "probs": [
+      0.734966,
+      0.153431,
+      0.111603
+    ]
+  },
+  {
+    "index": 143,
+    "image_id": "0035",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0035.jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.558675,
+      0.225522,
+      0.215803
+    ]
+  },
+  {
+    "index": 144,
+    "image_id": "0144",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0144.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.036681,
+      0.061854,
+      0.901465
+    ]
+  },
+  {
+    "index": 145,
+    "image_id": "images (29)",
+    "relative_path": "data/Datasets/data3a/training/03-severe/images (29).jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.153479,
+      0.188821,
+      0.6577
+    ]
+  },
+  {
+    "index": 146,
+    "image_id": "images",
+    "relative_path": "data/Datasets/data3a/validation/03-severe/images.jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.038591,
+      0.064728,
+      0.896681
+    ]
+  },
+  {
+    "index": 147,
+    "image_id": "0242",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0242.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.254499,
+      0.240438,
+      0.505063
+    ]
+  },
+  {
+    "index": 148,
+    "image_id": "0211",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0211.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.054472,
+      0.087434,
+      0.858094
+    ]
+  },
+  {
+    "index": 149,
+    "image_id": "0151",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0151.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.178876,
+      0.205865,
+      0.615258
+    ]
+  },
+  {
+    "index": 150,
+    "image_id": "0145",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0145.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.455186,
+      0.250551,
+      0.294263
+    ]
+  },
+  {
+    "index": 151,
+    "image_id": "0039",
+    "relative_path": "data/Datasets/data3a/validation/02-moderate/0039.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.727094,
+      0.157272,
+      0.115634
+    ]
+  },
+  {
+    "index": 152,
+    "image_id": "0040",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/0040.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.886169,
+      0.070999,
+      0.042832
+    ]
+  },
+  {
+    "index": 153,
+    "image_id": "0227",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0227.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.174192,
+      0.20295,
+      0.622858
+    ]
+  },
+  {
+    "index": 154,
+    "image_id": "images - 2022-12-12T151418.111",
+    "relative_path": "data/Datasets/data3a/training/01-minor/images - 2022-12-12T151418.111.jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.535693,
+      0.232391,
+      0.231916
+    ]
+  },
+  {
+    "index": 155,
+    "image_id": "0129",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0129.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.91317,
+      0.054767,
+      0.032062
+    ]
+  },
+  {
+    "index": 156,
+    "image_id": "0253",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0253.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.014692,
+      0.026355,
+      0.958952
+    ]
+  },
+  {
+    "index": 157,
+    "image_id": "0095",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0095.JPEG",
+    "y_true": 2,
+    "y_pred": 1,
+    "probs": [
+      0.332651,
+      0.255975,
+      0.411374
+    ]
+  },
+  {
+    "index": 158,
+    "image_id": "images - 2022-12-13T213955.048",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/images - 2022-12-13T213955.048.jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.955959,
+      0.028246,
+      0.015796
+    ]
+  },
+  {
+    "index": 159,
+    "image_id": "images (67)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (67).jpeg",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.857225,
+      0.087935,
+      0.05484
+    ]
+  },
+  {
+    "index": 160,
+    "image_id": "0003",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/0003.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.914859,
+      0.053739,
+      0.031402
+    ]
+  },
+  {
+    "index": 161,
+    "image_id": "b20c00472d7d4254bd9ed326eec94587_thb",
+    "relative_path": "data/Datasets/data3a/training/03-severe/b20c00472d7d4254bd9ed326eec94587_thb.jpg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.046096,
+      0.075722,
+      0.878182
+    ]
+  },
+  {
+    "index": 162,
+    "image_id": "0377",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0377.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.113427,
+      0.155181,
+      0.731392
+    ]
+  },
+  {
+    "index": 163,
+    "image_id": "download (15)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/download (15).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.851391,
+      0.091288,
+      0.057321
+    ]
+  },
+  {
+    "index": 164,
+    "image_id": "0279",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0279.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.137121,
+      0.176144,
+      0.686735
+    ]
+  },
+  {
+    "index": 165,
+    "image_id": "0039",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0039.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.345411,
+      0.256932,
+      0.397658
+    ]
+  },
+  {
+    "index": 166,
+    "image_id": "0057",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0057.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.851391,
+      0.091288,
+      0.057321
+    ]
+  },
+  {
+    "index": 167,
+    "image_id": "0134",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0134.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.428878,
+      0.254227,
+      0.316895
+    ]
+  },
+  {
+    "index": 168,
+    "image_id": "images (30)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/images (30).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.565166,
+      0.22346,
+      0.211374
+    ]
+  },
+  {
+    "index": 169,
+    "image_id": "0217",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0217.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.70547,
+      0.167557,
+      0.126973
+    ]
+  },
+  {
+    "index": 170,
+    "image_id": "download (20)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/download (20).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.828029,
+      0.104502,
+      0.067469
+    ]
+  },
+  {
+    "index": 171,
+    "image_id": "0255",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0255.JPEG",
+    "y_true": 0,
+    "y_pred": 1,
+    "probs": [
+      0.262926,
+      0.242997,
+      0.494077
+    ]
+  },
+  {
+    "index": 172,
+    "image_id": "0257",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0257.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.742318,
+      0.1498,
+      0.107882
+    ]
+  },
+  {
+    "index": 173,
+    "image_id": "0030",
+    "relative_path": "data/Datasets/data3a/validation/02-moderate/0030.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.069887,
+      0.107534,
+      0.82258
+    ]
+  },
+  {
+    "index": 174,
+    "image_id": "images (111)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (111).jpeg",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.301608,
+      0.2519,
+      0.446492
+    ]
+  },
+  {
+    "index": 175,
+    "image_id": "images (52)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (52).jpeg",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.12278,
+      0.163841,
+      0.713379
+    ]
+  },
+  {
+    "index": 176,
+    "image_id": "0378",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0378.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.172373,
+      0.201791,
+      0.625835
+    ]
+  },
+  {
+    "index": 177,
+    "image_id": "0162",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0162.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.896564,
+      0.064798,
+      0.038638
+    ]
+  },
+  {
+    "index": 178,
+    "image_id": "0291",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0291.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.066052,
+      0.102704,
+      0.831244
+    ]
+  },
+  {
+    "index": 179,
+    "image_id": "images (38)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (38).jpeg",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.945673,
+      0.034707,
+      0.01962
+    ]
+  },
+  {
+    "index": 180,
+    "image_id": "0305",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0305.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.893071,
+      0.066889,
+      0.04004
+    ]
+  },
+  {
+    "index": 181,
+    "image_id": "0006",
+    "relative_path": "data/Datasets/data3a/validation/02-moderate/0006.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.453128,
+      0.250882,
+      0.29599
+    ]
+  },
+  {
+    "index": 182,
+    "image_id": "0002",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0002.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.932049,
+      0.043183,
+      0.024768
+    ]
+  },
+  {
+    "index": 183,
+    "image_id": "0141",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0141.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.008623,
+      0.015737,
+      0.975641
+    ]
+  },
+  {
+    "index": 184,
+    "image_id": "0208",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0208.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.661146,
+      0.187358,
+      0.151496
+    ]
+  },
+  {
+    "index": 185,
+    "image_id": "download (37)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/download (37).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.941302,
+      0.037437,
+      0.021262
+    ]
+  },
+  {
+    "index": 186,
+    "image_id": "0149",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0149.jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.233173,
+      0.232886,
+      0.533941
+    ]
+  },
+  {
+    "index": 187,
+    "image_id": "0256",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0256.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.047844,
+      0.078214,
+      0.873941
+    ]
+  },
+  {
+    "index": 188,
+    "image_id": "0172",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0172.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.745666,
+      0.148132,
+      0.106202
+    ]
+  },
+  {
+    "index": 189,
+    "image_id": "0190",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0190.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.817494,
+      0.110346,
+      0.07216
+    ]
+  },
+  {
+    "index": 190,
+    "image_id": "0029",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0029.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.115905,
+      0.157526,
+      0.726569
+    ]
+  },
+  {
+    "index": 191,
+    "image_id": "4d9f21ac40954a348560ce60af2b69f9_thb",
+    "relative_path": "data/Datasets/data3a/validation/02-moderate/4d9f21ac40954a348560ce60af2b69f9_thb.jpg",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.537392,
+      0.231907,
+      0.230701
+    ]
+  },
+  {
+    "index": 192,
+    "image_id": "0362",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0362.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.081772,
+      0.121819,
+      0.796409
+    ]
+  },
+  {
+    "index": 193,
+    "image_id": "0099",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0099.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.713121,
+      0.163963,
+      0.122916
+    ]
+  },
+  {
+    "index": 194,
+    "image_id": "0025",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0025.JPEG",
+    "y_true": 2,
+    "y_pred": 1,
+    "probs": [
+      0.38438,
+      0.257495,
+      0.358126
+    ]
+  },
+  {
+    "index": 195,
+    "image_id": "0029",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0029.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.346682,
+      0.257005,
+      0.396313
+    ]
+  },
+  {
+    "index": 196,
+    "image_id": "images (89)",
+    "relative_path": "data/Datasets/data3a/training/03-severe/images (89).jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.185275,
+      0.209687,
+      0.605038
+    ]
+  },
+  {
+    "index": 197,
+    "image_id": "0170",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0170.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.192076,
+      0.213552,
+      0.594372
+    ]
+  },
+  {
+    "index": 198,
+    "image_id": "0252",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0252.JPEG",
+    "y_true": 0,
+    "y_pred": 2,
+    "probs": [
+      0.126725,
+      0.16734,
+      0.705934
+    ]
+  },
+  {
+    "index": 199,
+    "image_id": "0019",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0019.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.702825,
+      0.168788,
+      0.128387
+    ]
+  },
+  {
+    "index": 200,
+    "image_id": "images (43)",
+    "relative_path": "data/Datasets/data3a/training/03-severe/images (43).jpeg",
+    "y_true": 2,
+    "y_pred": 0,
+    "probs": [
+      0.844851,
+      0.095022,
+      0.060127
+    ]
+  },
+  {
+    "index": 201,
+    "image_id": "0118",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0118.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.046788,
+      0.076711,
+      0.876501
+    ]
+  },
+  {
+    "index": 202,
+    "image_id": "0020",
+    "relative_path": "data/Datasets/data3a/validation/02-moderate/0020.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.132228,
+      0.172074,
+      0.695697
+    ]
+  },
+  {
+    "index": 203,
+    "image_id": "download (31)",
+    "relative_path": "data/Datasets/data3a/validation/03-severe/download (31).jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.012235,
+      0.0221,
+      0.965665
+    ]
+  },
+  {
+    "index": 204,
+    "image_id": "images (38)",
+    "relative_path": "data/Datasets/data3a/training/03-severe/images (38).jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.059289,
+      0.093913,
+      0.846798
+    ]
+  },
+  {
+    "index": 205,
+    "image_id": "images (55)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (55).jpeg",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.91348,
+      0.054579,
+      0.031941
+    ]
+  },
+  {
+    "index": 206,
+    "image_id": "0159",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0159.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.051723,
+      0.083653,
+      0.864624
+    ]
+  },
+  {
+    "index": 207,
+    "image_id": "images (45)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/images (45).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.79668,
+      0.121673,
+      0.081647
+    ]
+  },
+  {
+    "index": 208,
+    "image_id": "0018",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0018.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.015655,
+      0.028006,
+      0.956339
+    ]
+  },
+  {
+    "index": 209,
+    "image_id": "images (108)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (108).jpeg",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.074935,
+      0.113727,
+      0.811338
+    ]
+  },
+  {
+    "index": 210,
+    "image_id": "images (29)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (29).jpeg",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.695223,
+      0.172291,
+      0.132485
+    ]
+  },
+  {
+    "index": 211,
+    "image_id": "0271",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0271.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.852131,
+      0.090864,
+      0.057005
+    ]
+  },
+  {
+    "index": 212,
+    "image_id": "0202",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0202.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.775,
+      0.133151,
+      0.091848
+    ]
+  },
+  {
+    "index": 213,
+    "image_id": "images (39)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/images (39).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.937637,
+      0.039718,
+      0.022645
+    ]
+  },
+  {
+    "index": 214,
+    "image_id": "0345",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0345.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.053673,
+      0.086341,
+      0.859986
+    ]
+  },
+  {
+    "index": 215,
+    "image_id": "images (95)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (95).jpeg",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.058531,
+      0.092906,
+      0.848563
+    ]
+  },
+  {
+    "index": 216,
+    "image_id": "dbd9de5e80a340c6a775a647ab32b27f_thb",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/dbd9de5e80a340c6a775a647ab32b27f_thb.jpg",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.052787,
+      0.085124,
+      0.862089
+    ]
+  },
+  {
+    "index": 217,
+    "image_id": "0206",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0206.JPEG",
+    "y_true": 1,
+    "y_pred": 2,
+    "probs": [
+      0.133579,
+      0.173211,
+      0.693211
+    ]
+  },
+  {
+    "index": 218,
+    "image_id": "download (23)",
+    "relative_path": "data/Datasets/data3a/validation/03-severe/download (23).jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.016269,
+      0.029053,
+      0.954679
+    ]
+  },
+  {
+    "index": 219,
+    "image_id": "0117",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0117.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.09061,
+      0.131796,
+      0.777593
+    ]
+  },
+  {
+    "index": 220,
+    "image_id": "0156",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0156.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.028475,
+      0.049131,
+      0.922394
+    ]
+  },
+  {
+    "index": 221,
+    "image_id": "images (51)",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/images (51).jpeg",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.570079,
+      0.221865,
+      0.208056
+    ]
+  },
+  {
+    "index": 222,
+    "image_id": "0117",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0117.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.33192,
+      0.255908,
+      0.412172
+    ]
+  },
+  {
+    "index": 223,
+    "image_id": "0260",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0260.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.791087,
+      0.124666,
+      0.084247
+    ]
+  },
+  {
+    "index": 224,
+    "image_id": "0273",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0273.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.34406,
+      0.256849,
+      0.399091
+    ]
+  },
+  {
+    "index": 225,
+    "image_id": "0051",
+    "relative_path": "data/Datasets/data3a/validation/02-moderate/0051.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.521093,
+      0.23639,
+      0.242517
+    ]
+  },
+  {
+    "index": 226,
+    "image_id": "0024",
+    "relative_path": "data/Datasets/data3a/validation/03-severe/0024.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.011772,
+      0.021291,
+      0.966937
+    ]
+  },
+  {
+    "index": 227,
+    "image_id": "0009",
+    "relative_path": "data/Datasets/data3a/validation/01-minor/0009.jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.943214,
+      0.036244,
+      0.020542
+    ]
+  },
+  {
+    "index": 228,
+    "image_id": "0265",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0265.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.694188,
+      0.172765,
+      0.133047
+    ]
+  },
+  {
+    "index": 229,
+    "image_id": "images - 2022-12-12T151415.502",
+    "relative_path": "data/Datasets/data3a/training/01-minor/images - 2022-12-12T151415.502.jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.74825,
+      0.146839,
+      0.104911
+    ]
+  },
+  {
+    "index": 230,
+    "image_id": "0025",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0025.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.308648,
+      0.253051,
+      0.438301
+    ]
+  },
+  {
+    "index": 231,
+    "image_id": "images (58)",
+    "relative_path": "data/Datasets/data3a/training/03-severe/images (58).jpeg",
+    "y_true": 2,
+    "y_pred": 1,
+    "probs": [
+      0.430224,
+      0.254069,
+      0.315707
+    ]
+  },
+  {
+    "index": 232,
+    "image_id": "ad321d3a82934b77aa5a4a9431e43b85_thb",
+    "relative_path": "data/Datasets/data3a/validation/02-moderate/ad321d3a82934b77aa5a4a9431e43b85_thb.jpg",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.40147,
+      0.256703,
+      0.341827
+    ]
+  },
+  {
+    "index": 233,
+    "image_id": "0055",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0055.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.545757,
+      0.229467,
+      0.224776
+    ]
+  },
+  {
+    "index": 234,
+    "image_id": "download (12)",
+    "relative_path": "data/Datasets/data3a/training/01-minor/download (12).jpeg",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.952017,
+      0.030728,
+      0.017255
+    ]
+  },
+  {
+    "index": 235,
+    "image_id": "0236",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0236.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.737999,
+      0.151939,
+      0.110063
+    ]
+  },
+  {
+    "index": 236,
+    "image_id": "0202",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0202.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.836213,
+      0.099912,
+      0.063875
+    ]
+  },
+  {
+    "index": 237,
+    "image_id": "images (33)",
+    "relative_path": "data/Datasets/data3a/training/03-severe/images (33).jpeg",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.12458,
+      0.165448,
+      0.709973
+    ]
+  },
+  {
+    "index": 238,
+    "image_id": "0147",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0147.JPEG",
+    "y_true": 1,
+    "y_pred": 1,
+    "probs": [
+      0.284714,
+      0.248565,
+      0.466721
+    ]
+  },
+  {
+    "index": 239,
+    "image_id": "0081",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0081.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.866973,
+      0.082287,
+      0.05074
+    ]
+  },
+  {
+    "index": 240,
+    "image_id": "0101",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0101.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.780403,
+      0.130323,
+      0.089275
+    ]
+  },
+  {
+    "index": 241,
+    "image_id": "0170",
+    "relative_path": "data/Datasets/data3a/training/01-minor/0170.JPEG",
+    "y_true": 0,
+    "y_pred": 0,
+    "probs": [
+      0.918586,
+      0.051463,
+      0.029951
+    ]
+  },
+  {
+    "index": 242,
+    "image_id": "0144",
+    "relative_path": "data/Datasets/data3a/training/02-moderate/0144.JPEG",
+    "y_true": 1,
+    "y_pred": 0,
+    "probs": [
+      0.551802,
+      0.227648,
+      0.22055
+    ]
+  },
+  {
+    "index": 243,
+    "image_id": "0134",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0134.JPEG",
+    "y_true": 2,
+    "y_pred": 1,
+    "probs": [
+      0.385319,
+      0.257467,
+      0.357214
+    ]
+  },
+  {
+    "index": 244,
+    "image_id": "0375",
+    "relative_path": "data/Datasets/data3a/training/03-severe/0375.JPEG",
+    "y_true": 2,
+    "y_pred": 2,
+    "probs": [
+      0.046614,
+      0.076463,
+      0.876923
+    ]
+  }
+]

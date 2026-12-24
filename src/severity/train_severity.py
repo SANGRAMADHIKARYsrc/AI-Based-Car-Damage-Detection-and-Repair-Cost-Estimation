@@ -9,6 +9,7 @@ Trains 3-class severity classifier (minor, moderate, severe) on data3a.
 """
 
 import argparse
+import gc
 import json
 import os
 import platform
@@ -104,27 +105,56 @@ def build_warmup_cosine_scheduler(
     return CosineAnnealingLR(optimizer, T_max=max(total_epochs, 1), eta_min=base_lr * 0.01)
 
 
-def train_one_epoch(model, loader, criterion, optimizer, scaler, device, loss_type: str = "ce"):
+def resolve_locked_severity_splits(
+    meta_path: Path,
+    split_csv: Path,
+    split_seed: int = 42,
+) -> pd.DataFrame:
+    """Return an existing frozen severity split CSV without overwriting it across training seeds."""
+    split_path = Path(split_csv)
+    if split_path.exists():
+        return pd.read_csv(split_path)
+    stratified_df = prepare_stratified_severity_splits(meta_path, seed=split_seed)
+    split_path.parent.mkdir(parents=True, exist_ok=True)
+    stratified_df.to_csv(split_path, index=False)
+    return stratified_df
+
+
+def train_one_epoch(
+    model,
+    loader,
+    criterion,
+    optimizer,
+    scaler,
+    device,
+    loss_type: str = "ce",
+    grad_accum: int = 1,
+):
     model.train()
     running_loss = 0.0
     all_preds, all_targets = [], []
+    accum_steps = max(int(grad_accum), 1)
+    total_batches = len(loader)
 
-    for images, targets in loader:
+    optimizer.zero_grad(set_to_none=True)
+    for step_idx, (images, targets) in enumerate(loader, start=1):
         images = images.to(device, non_blocking=True)
         targets = targets.to(device, non_blocking=True)
 
-        optimizer.zero_grad(set_to_none=True)
         with torch.amp.autocast(device_type="cuda" if device.type == "cuda" else "cpu"):
             logits = model(images)
-            loss = criterion(logits, targets)
+            raw_loss = criterion(logits, targets)
+            loss = raw_loss / accum_steps
 
         scaler.scale(loss).backward()
-        scaler.unscale_(optimizer)
-        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
-        scaler.step(optimizer)
-        scaler.update()
+        if step_idx % accum_steps == 0 or step_idx == total_batches:
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+            scaler.step(optimizer)
+            scaler.update()
+            optimizer.zero_grad(set_to_none=True)
 
-        running_loss += loss.item() * images.size(0)
+        running_loss += raw_loss.item() * images.size(0)
         preds = coral_logits_to_class(logits) if loss_type == "coral" else torch.argmax(logits, dim=1)
         all_preds.extend(preds.detach().cpu().numpy())
         all_targets.extend(targets.detach().cpu().numpy())
@@ -240,13 +270,17 @@ def train(args):
     device = torch.device("cuda" if torch.cuda.is_available() and args.device != "cpu" else "cpu")
     print(f"[Phase 7] Severity Training Device: {device} ({torch.cuda.get_device_name(0) if device.type == 'cuda' else 'CPU'})", flush=True)
 
-    # 1. Dataset splits
+    # 1. Locked dataset splits (preserve exact train/val/test membership across seeds)
     meta_path = PROJECT_ROOT / cfg["dataset"]["source"]
-    stratified_df = prepare_stratified_severity_splits(meta_path, seed=seed)
-
-    # Save stratified metadata
-    strat_meta_path = PROJECT_ROOT / "data" / "processed" / "severity_metadata_stratified.csv"
-    stratified_df.to_csv(strat_meta_path, index=False)
+    split_csv_arg = getattr(args, "split_csv", None) or "data/processed/severity_metadata_stratified.csv"
+    strat_meta_path = Path(split_csv_arg)
+    if not strat_meta_path.is_absolute():
+        strat_meta_path = PROJECT_ROOT / strat_meta_path
+    split_seed = int(getattr(args, "split_seed", 42) or 42)
+    stratified_df = resolve_locked_severity_splits(meta_path, strat_meta_path, split_seed=split_seed)
+    grad_accum = max(int(getattr(args, "grad_accum", 1) or 1), 1)
+    from src.experiments.run_register import sha256_file
+    split_sha256 = sha256_file(strat_meta_path) if strat_meta_path.exists() else None
 
     train_tf = get_severity_transforms(img_size=img_size, is_train=True, use_randaugment=use_randaugment)
     val_tf = get_severity_transforms(img_size=img_size, is_train=False)
@@ -305,7 +339,9 @@ def train(args):
 
     for epoch in range(1, epochs + 1):
         ep_t0 = time.time()
-        tr_loss, tr_acc = train_one_epoch(model, train_loader, criterion, optimizer, scaler, device, loss_type=loss_type)
+        tr_loss, tr_acc = train_one_epoch(
+            model, train_loader, criterion, optimizer, scaler, device, loss_type=loss_type, grad_accum=grad_accum
+        )
         v_res = evaluate_epoch(model, val_loader, criterion, device, loss_type=loss_type)
         scheduler.step()
         ep_sec = time.time() - ep_t0
@@ -337,7 +373,10 @@ def train(args):
             patience_cnt = 0
             torch.save({
                 "epoch": epoch,
+                "seed": seed,
                 "loss_type": loss_type,
+                "split_csv": str(strat_meta_path),
+                "split_csv_sha256": split_sha256,
                 "model_state_dict": model.state_dict(),
                 "optimizer_state_dict": optimizer.state_dict(),
                 "val_macro_f1": current_f1,
@@ -370,10 +409,17 @@ def train(args):
     plot_curves(history_df, out_dir / "results.png")
 
     record = {
-        "experiment": {**cfg["experiment"], "loss_type": loss_type, "seed": seed},
-        "dataset": cfg["dataset"],
+        "experiment": {**cfg["experiment"], "loss_type": loss_type, "seed": seed, "split_seed": split_seed},
+        "dataset": {**cfg["dataset"], "split_csv": str(strat_meta_path), "split_csv_sha256": split_sha256},
         "model": cfg["model"],
-        "training": {**cfg["training"], "total_epochs": len(history_df), "time_sec": round(total_time, 2)},
+        "training": {
+            **cfg["training"],
+            "batch_size": batch_size,
+            "grad_accum": grad_accum,
+            "effective_batch_size": batch_size * grad_accum,
+            "total_epochs": len(history_df),
+            "time_sec": round(total_time, 2),
+        },
         "best_metrics": {
             "best_val_select_metric": float(best_score),
             "best_val_qwk": float(history_df["val_qwk"].max()),
@@ -387,6 +433,10 @@ def train(args):
     print("-" * 75, flush=True)
     print(f"[Phase 7] Complete in {total_time:.1f}s. Best Val Score: {best_score:.4f}", flush=True)
     print(f"  Weights saved to: {best_weights_path}", flush=True)
+    del model, optimizer, scaler, scheduler
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
 
 if __name__ == "__main__":
@@ -407,5 +457,8 @@ if __name__ == "__main__":
     parser.add_argument("--warmup-epochs", type=int, default=None)
     parser.add_argument("--patience", type=int, default=None)
     parser.add_argument("--num-workers", type=int, default=0)
+    parser.add_argument("--grad-accum", type=int, default=1)
+    parser.add_argument("--split-csv", type=str, default="data/processed/severity_metadata_stratified.csv")
+    parser.add_argument("--split-seed", type=int, default=42)
     args = parser.parse_args()
     train(args)

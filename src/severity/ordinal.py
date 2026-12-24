@@ -214,6 +214,22 @@ def coral_logits_to_class(logits: torch.Tensor, threshold: float = 0.5) -> torch
     return torch.sum((cum_probs > threshold).long(), dim=-1)
 
 
+def coral_probs_to_class(
+    probs: torch.Tensor | np.ndarray,
+    threshold: float = 0.5,
+) -> torch.Tensor | np.ndarray:
+    """Decode K-class ordinal probability vectors via cumulative threshold sum(P(y > k) > thr)."""
+    if isinstance(probs, torch.Tensor):
+        rev_cum = torch.cumsum(torch.flip(probs, dims=[-1]), dim=-1)
+        cum_exceed = torch.flip(rev_cum, dims=[-1])[..., 1:]
+        return torch.sum((cum_exceed > threshold).long(), dim=-1)
+
+    arr = np.asarray(probs, dtype=np.float64)
+    rev_cum = np.cumsum(arr[..., ::-1], axis=-1)
+    cum_exceed = rev_cum[..., ::-1][..., 1:]
+    return np.sum(cum_exceed > threshold, axis=-1).astype(np.int64)
+
+
 def compute_ordinal_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, float]:
     """Compute standard + ordinal classification metrics (QWK, Ordinal MAE, extreme rate)."""
     yt = np.asarray(y_true, dtype=int)

@@ -38,3 +38,4 @@ scratch/
 catboost_info/
 VehicleDamagePhaseB/
 evaluation/phase_b_reports/*_preds.json
+models/severity/step1_repro/

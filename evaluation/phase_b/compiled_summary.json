@@ -281,8 +281,1596 @@
       }
     },
     "detection_ensemble": {},
+    "clean_car_eval": {},
     "fp_verifier_killswitch": {},
     "severity": {},
+    "severity_repro": {
+      "locked_split_csv": "data/processed/severity_metadata_stratified.csv",
+      "locked_split_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+      "dedup_split_info": {
+        "original_rows": 1631,
+        "dropped_val_test_cross_dup_rows": 12,
+        "clean_rows": 1619,
+        "clean_splits": {
+          "train": 1141,
+          "val": 239,
+          "test": 239
+        },
+        "out_csv": "data/processed/severity_metadata_dedup_stratified.csv"
+      },
+      "conditions": {
+        "coral_resnet18_224": {
+          "label": "CORAL ResNet-18 (224)",
+          "tta": false,
+          "val_aggregate": {
+            "num_seeds": 3,
+            "seeds": [
+              42,
+              123,
+              2026
+            ],
+            "accuracy": {
+              "mean": 0.6912,
+              "sample_sd": 0.0085,
+              "min": 0.6816,
+              "max": 0.698,
+              "values": [
+                0.6816,
+                0.6939,
+                0.698
+              ]
+            },
+            "balanced_accuracy": {
+              "mean": 0.6905,
+              "sample_sd": 0.0085,
+              "min": 0.6811,
+              "max": 0.6978,
+              "values": [
+                0.6811,
+                0.6925,
+                0.6978
+              ]
+            },
+            "macro_f1": {
+              "mean": 0.6788,
+              "sample_sd": 0.0103,
+              "min": 0.6718,
+              "max": 0.6907,
+              "values": [
+                0.6718,
+                0.674,
+                0.6907
+              ]
+            },
+            "qwk": {
+              "mean": 0.7399,
+              "sample_sd": 0.009,
+              "min": 0.7305,
+              "max": 0.7485,
+              "values": [
+                0.7305,
+                0.7407,
+                0.7485
+              ]
+            },
+            "ordinal_mae": {
+              "mean": 0.3293,
+              "sample_sd": 0.0103,
+              "min": 0.3184,
+              "max": 0.3388,
+              "values": [
+                0.3388,
+                0.3306,
+                0.3184
+              ]
+            },
+            "extreme_error_rate": {
+              "mean": 0.0204,
+              "sample_sd": 0.0041,
+              "min": 0.0163,
+              "max": 0.0245,
+              "values": [
+                0.0204,
+                0.0245,
+                0.0163
+              ]
+            },
+            "latency_ms_per_image": {
+              "mean": 2.25,
+              "sample_sd": 2.07
+            }
+          },
+          "test_aggregate": {
+            "num_seeds": 3,
+            "seeds": [
+              42,
+              123,
+              2026
+            ],
+            "accuracy": {
+              "mean": 0.7102,
+              "sample_sd": 0.0071,
+              "min": 0.7061,
+              "max": 0.7184,
+              "values": [
+                0.7061,
+                0.7061,
+                0.7184
+              ]
+            },
+            "balanced_accuracy": {
+              "mean": 0.7091,
+              "sample_sd": 0.007,
+              "min": 0.7044,
+              "max": 0.7171,
+              "values": [
+                0.7057,
+                0.7044,
+                0.7171
+              ]
+            },
+            "macro_f1": {
+              "mean": 0.7033,
+              "sample_sd": 0.0135,
+              "min": 0.6897,
+              "max": 0.7166,
+              "values": [
+                0.7037,
+                0.6897,
+                0.7166
+              ]
+            },
+            "qwk": {
+              "mean": 0.7462,
+              "sample_sd": 0.0192,
+              "min": 0.7268,
+              "max": 0.7651,
+              "values": [
+                0.7651,
+                0.7468,
+                0.7268
+              ]
+            },
+            "ordinal_mae": {
+              "mean": 0.3102,
+              "sample_sd": 0.0082,
+              "min": 0.302,
+              "max": 0.3184,
+              "values": [
+                0.302,
+                0.3184,
+                0.3102
+              ]
+            },
+            "extreme_error_rate": {
+              "mean": 0.0204,
+              "sample_sd": 0.0108,
+              "min": 0.0082,
+              "max": 0.0286,
+              "values": [
+                0.0082,
+                0.0245,
+                0.0286
+              ]
+            },
+            "latency_ms_per_image": {
+              "mean": 1.08,
+              "sample_sd": 0.12
+            }
+          },
+          "per_seed_test": [
+            {
+              "evaluation_split": "test",
+              "backbone": "resnet18",
+              "img_size": 224,
+              "loss_type": "coral",
+              "seed": 42,
+              "tta_enabled": false,
+              "checkpoint": "models/severity/step1_repro/coral_resnet18_224_seed42/best_ordinal_model.pt",
+              "checkpoint_sha256": "38ecc5281184bc7255324a89d8fe4562ac93f4e59f9e1ab5e32eec0cfc60c7af",
+              "split_csv": "data/processed/severity_metadata_stratified.csv",
+              "split_csv_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+              "sample_count": 245,
+              "latency_ms_per_image": 1.04,
+              "overall_metrics": {
+                "accuracy": 0.7061,
+                "macro_f1": 0.7037,
+                "weighted_f1": 0.7043,
+                "balanced_accuracy": 0.7057,
+                "qwk": 0.7651,
+                "ordinal_mae": 0.302,
+                "extreme_error_rate": 0.0082
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.7529,
+                  "recall": 0.8,
+                  "f1_score": 0.7758,
+                  "support": 80
+                },
+                "moderate": {
+                  "precision": 0.5714,
+                  "recall": 0.5432,
+                  "f1_score": 0.557,
+                  "support": 81
+                },
+                "severe": {
+                  "precision": 0.7831,
+                  "recall": 0.7738,
+                  "f1_score": 0.7784,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  64,
+                  15,
+                  1
+                ],
+                [
+                  20,
+                  44,
+                  17
+                ],
+                [
+                  1,
+                  18,
+                  65
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_resnet18_224_s42_predictions_test.json"
+            },
+            {
+              "evaluation_split": "test",
+              "backbone": "resnet18",
+              "img_size": 224,
+              "loss_type": "coral",
+              "seed": 123,
+              "tta_enabled": false,
+              "checkpoint": "models/severity/step1_repro/coral_resnet18_224_seed123/best_ordinal_model.pt",
+              "checkpoint_sha256": "42cbcae5f9543c2b03c62878c5feb945ff6819a66da5de8c1d33beb9d842aa85",
+              "split_csv": "data/processed/severity_metadata_stratified.csv",
+              "split_csv_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+              "sample_count": 245,
+              "latency_ms_per_image": 0.99,
+              "overall_metrics": {
+                "accuracy": 0.7061,
+                "macro_f1": 0.6897,
+                "weighted_f1": 0.6904,
+                "balanced_accuracy": 0.7044,
+                "qwk": 0.7468,
+                "ordinal_mae": 0.3184,
+                "extreme_error_rate": 0.0245
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.7471,
+                  "recall": 0.8125,
+                  "f1_score": 0.7784,
+                  "support": 80
+                },
+                "moderate": {
+                  "precision": 0.6415,
+                  "recall": 0.4198,
+                  "f1_score": 0.5075,
+                  "support": 81
+                },
+                "severe": {
+                  "precision": 0.7048,
+                  "recall": 0.881,
+                  "f1_score": 0.7831,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  65,
+                  9,
+                  6
+                ],
+                [
+                  22,
+                  34,
+                  25
+                ],
+                [
+                  0,
+                  10,
+                  74
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_resnet18_224_s123_predictions_test.json"
+            },
+            {
+              "evaluation_split": "test",
+              "backbone": "resnet18",
+              "img_size": 224,
+              "loss_type": "coral",
+              "seed": 2026,
+              "tta_enabled": false,
+              "checkpoint": "models/severity/step1_repro/coral_resnet18_224_seed2026/best_ordinal_model.pt",
+              "checkpoint_sha256": "e74e982875d1c83ff9c1018da69bcd251f6a05329f8f38ac543807fc5a078b0b",
+              "split_csv": "data/processed/severity_metadata_stratified.csv",
+              "split_csv_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+              "sample_count": 245,
+              "latency_ms_per_image": 1.22,
+              "overall_metrics": {
+                "accuracy": 0.7184,
+                "macro_f1": 0.7166,
+                "weighted_f1": 0.7173,
+                "balanced_accuracy": 0.7171,
+                "qwk": 0.7268,
+                "ordinal_mae": 0.3102,
+                "extreme_error_rate": 0.0286
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.7838,
+                  "recall": 0.725,
+                  "f1_score": 0.7532,
+                  "support": 80
+                },
+                "moderate": {
+                  "precision": 0.6203,
+                  "recall": 0.6049,
+                  "f1_score": 0.6125,
+                  "support": 81
+                },
+                "severe": {
+                  "precision": 0.75,
+                  "recall": 0.8214,
+                  "f1_score": 0.7841,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  58,
+                  16,
+                  6
+                ],
+                [
+                  15,
+                  49,
+                  17
+                ],
+                [
+                  1,
+                  14,
+                  69
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_resnet18_224_s2026_predictions_test.json"
+            }
+          ]
+        },
+        "coral_convnext_small_224": {
+          "label": "CORAL ConvNeXt-Small (224)",
+          "tta": false,
+          "val_aggregate": {
+            "num_seeds": 3,
+            "seeds": [
+              42,
+              123,
+              2026
+            ],
+            "accuracy": {
+              "mean": 0.7116,
+              "sample_sd": 0.0085,
+              "min": 0.702,
+              "max": 0.7184,
+              "values": [
+                0.7143,
+                0.7184,
+                0.702
+              ]
+            },
+            "balanced_accuracy": {
+              "mean": 0.7111,
+              "sample_sd": 0.0084,
+              "min": 0.7019,
+              "max": 0.7182,
+              "values": [
+                0.7133,
+                0.7182,
+                0.7019
+              ]
+            },
+            "macro_f1": {
+              "mean": 0.6993,
+              "sample_sd": 0.0143,
+              "min": 0.683,
+              "max": 0.7098,
+              "values": [
+                0.7051,
+                0.7098,
+                0.683
+              ]
+            },
+            "qwk": {
+              "mean": 0.7716,
+              "sample_sd": 0.0084,
+              "min": 0.7624,
+              "max": 0.779,
+              "values": [
+                0.779,
+                0.7733,
+                0.7624
+              ]
+            },
+            "ordinal_mae": {
+              "mean": 0.3007,
+              "sample_sd": 0.0118,
+              "min": 0.2939,
+              "max": 0.3143,
+              "values": [
+                0.2939,
+                0.2939,
+                0.3143
+              ]
+            },
+            "extreme_error_rate": {
+              "mean": 0.0122,
+              "sample_sd": 0.0041,
+              "min": 0.0082,
+              "max": 0.0163,
+              "values": [
+                0.0082,
+                0.0122,
+                0.0163
+              ]
+            },
+            "latency_ms_per_image": {
+              "mean": 5.07,
+              "sample_sd": 0.04
+            }
+          },
+          "test_aggregate": {
+            "num_seeds": 3,
+            "seeds": [
+              42,
+              123,
+              2026
+            ],
+            "accuracy": {
+              "mean": 0.7388,
+              "sample_sd": 0.0471,
+              "min": 0.6857,
+              "max": 0.7755,
+              "values": [
+                0.7551,
+                0.7755,
+                0.6857
+              ]
+            },
+            "balanced_accuracy": {
+              "mean": 0.7377,
+              "sample_sd": 0.0476,
+              "min": 0.6841,
+              "max": 0.775,
+              "values": [
+                0.7539,
+                0.775,
+                0.6841
+              ]
+            },
+            "macro_f1": {
+              "mean": 0.724,
+              "sample_sd": 0.0625,
+              "min": 0.6533,
+              "max": 0.7716,
+              "values": [
+                0.7472,
+                0.7716,
+                0.6533
+              ]
+            },
+            "qwk": {
+              "mean": 0.7951,
+              "sample_sd": 0.0248,
+              "min": 0.7665,
+              "max": 0.8107,
+              "values": [
+                0.808,
+                0.8107,
+                0.7665
+              ]
+            },
+            "ordinal_mae": {
+              "mean": 0.2721,
+              "sample_sd": 0.0478,
+              "min": 0.2367,
+              "max": 0.3265,
+              "values": [
+                0.2531,
+                0.2367,
+                0.3265
+              ]
+            },
+            "extreme_error_rate": {
+              "mean": 0.0109,
+              "sample_sd": 0.0023,
+              "min": 0.0082,
+              "max": 0.0122,
+              "values": [
+                0.0082,
+                0.0122,
+                0.0122
+              ]
+            },
+            "latency_ms_per_image": {
+              "mean": 5.08,
+              "sample_sd": 0.07
+            }
+          },
+          "per_seed_test": [
+            {
+              "evaluation_split": "test",
+              "backbone": "convnext_small",
+              "img_size": 224,
+              "loss_type": "coral",
+              "seed": 42,
+              "tta_enabled": false,
+              "checkpoint": "models/severity/step1_repro/coral_convnext_small_224_seed42/best_ordinal_model.pt",
+              "checkpoint_sha256": "c562ee778ef8ccb8265810641cc3bf344b2a37382e689e5a94bcaccf6203fcc4",
+              "split_csv": "data/processed/severity_metadata_stratified.csv",
+              "split_csv_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+              "sample_count": 245,
+              "latency_ms_per_image": 5.15,
+              "overall_metrics": {
+                "accuracy": 0.7551,
+                "macro_f1": 0.7472,
+                "weighted_f1": 0.7479,
+                "balanced_accuracy": 0.7539,
+                "qwk": 0.808,
+                "ordinal_mae": 0.2531,
+                "extreme_error_rate": 0.0082
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.7882,
+                  "recall": 0.8375,
+                  "f1_score": 0.8121,
+                  "support": 80
+                },
+                "moderate": {
+                  "precision": 0.6769,
+                  "recall": 0.5432,
+                  "f1_score": 0.6027,
+                  "support": 81
+                },
+                "severe": {
+                  "precision": 0.7789,
+                  "recall": 0.881,
+                  "f1_score": 0.8268,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  67,
+                  11,
+                  2
+                ],
+                [
+                  18,
+                  44,
+                  19
+                ],
+                [
+                  0,
+                  10,
+                  74
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_convnext_small_224_s42_predictions_test.json"
+            },
+            {
+              "evaluation_split": "test",
+              "backbone": "convnext_small",
+              "img_size": 224,
+              "loss_type": "coral",
+              "seed": 123,
+              "tta_enabled": false,
+              "checkpoint": "models/severity/step1_repro/coral_convnext_small_224_seed123/best_ordinal_model.pt",
+              "checkpoint_sha256": "1e9f6f242ffa162ccb1c651da638566e40b2f49a39bb84a0db061cd5b958f0ab",
+              "split_csv": "data/processed/severity_metadata_stratified.csv",
+              "split_csv_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+              "sample_count": 245,
+              "latency_ms_per_image": 5.01,
+              "overall_metrics": {
+                "accuracy": 0.7755,
+                "macro_f1": 0.7716,
+                "weighted_f1": 0.772,
+                "balanced_accuracy": 0.775,
+                "qwk": 0.8107,
+                "ordinal_mae": 0.2367,
+                "extreme_error_rate": 0.0122
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.7931,
+                  "recall": 0.8625,
+                  "f1_score": 0.8263,
+                  "support": 80
+                },
+                "moderate": {
+                  "precision": 0.7042,
+                  "recall": 0.6173,
+                  "f1_score": 0.6579,
+                  "support": 81
+                },
+                "severe": {
+                  "precision": 0.8161,
+                  "recall": 0.8452,
+                  "f1_score": 0.8304,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  69,
+                  8,
+                  3
+                ],
+                [
+                  18,
+                  50,
+                  13
+                ],
+                [
+                  0,
+                  13,
+                  71
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_convnext_small_224_s123_predictions_test.json"
+            },
+            {
+              "evaluation_split": "test",
+              "backbone": "convnext_small",
+              "img_size": 224,
+              "loss_type": "coral",
+              "seed": 2026,
+              "tta_enabled": false,
+              "checkpoint": "models/severity/step1_repro/coral_convnext_small_224_seed2026/best_ordinal_model.pt",
+              "checkpoint_sha256": "7b230f60e808d936270d28073dc0f7238a87fb956555d4d51b2b94209a4450ad",
+              "split_csv": "data/processed/severity_metadata_stratified.csv",
+              "split_csv_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+              "sample_count": 245,
+              "latency_ms_per_image": 5.09,
+              "overall_metrics": {
+                "accuracy": 0.6857,
+                "macro_f1": 0.6533,
+                "weighted_f1": 0.6549,
+                "balanced_accuracy": 0.6841,
+                "qwk": 0.7665,
+                "ordinal_mae": 0.3265,
+                "extreme_error_rate": 0.0122
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.6542,
+                  "recall": 0.875,
+                  "f1_score": 0.7487,
+                  "support": 80
+                },
+                "moderate": {
+                  "precision": 0.5854,
+                  "recall": 0.2963,
+                  "f1_score": 0.3934,
+                  "support": 81
+                },
+                "severe": {
+                  "precision": 0.7629,
+                  "recall": 0.881,
+                  "f1_score": 0.8177,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  70,
+                  7,
+                  3
+                ],
+                [
+                  37,
+                  24,
+                  20
+                ],
+                [
+                  0,
+                  10,
+                  74
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_convnext_small_224_s2026_predictions_test.json"
+            }
+          ]
+        },
+        "coral_convnext_small_384": {
+          "label": "CORAL ConvNeXt-Small (384)",
+          "tta": false,
+          "val_aggregate": {
+            "num_seeds": 3,
+            "seeds": [
+              42,
+              123,
+              2026
+            ],
+            "accuracy": {
+              "mean": 0.6857,
+              "sample_sd": 0.0108,
+              "min": 0.6776,
+              "max": 0.698,
+              "values": [
+                0.6776,
+                0.6816,
+                0.698
+              ]
+            },
+            "balanced_accuracy": {
+              "mean": 0.6848,
+              "sample_sd": 0.0109,
+              "min": 0.6762,
+              "max": 0.6971,
+              "values": [
+                0.6762,
+                0.6811,
+                0.6971
+              ]
+            },
+            "macro_f1": {
+              "mean": 0.652,
+              "sample_sd": 0.0194,
+              "min": 0.6408,
+              "max": 0.6744,
+              "values": [
+                0.6408,
+                0.6409,
+                0.6744
+              ]
+            },
+            "qwk": {
+              "mean": 0.7566,
+              "sample_sd": 0.0083,
+              "min": 0.7472,
+              "max": 0.7628,
+              "values": [
+                0.7472,
+                0.7598,
+                0.7628
+              ]
+            },
+            "ordinal_mae": {
+              "mean": 0.332,
+              "sample_sd": 0.0125,
+              "min": 0.3184,
+              "max": 0.3429,
+              "values": [
+                0.3429,
+                0.3347,
+                0.3184
+              ]
+            },
+            "extreme_error_rate": {
+              "mean": 0.0177,
+              "sample_sd": 0.0024,
+              "min": 0.0163,
+              "max": 0.0204,
+              "values": [
+                0.0204,
+                0.0163,
+                0.0163
+              ]
+            },
+            "latency_ms_per_image": {
+              "mean": 13.61,
+              "sample_sd": 0.12
+            }
+          },
+          "test_aggregate": {
+            "num_seeds": 3,
+            "seeds": [
+              42,
+              123,
+              2026
+            ],
+            "accuracy": {
+              "mean": 0.7129,
+              "sample_sd": 0.0246,
+              "min": 0.6898,
+              "max": 0.7388,
+              "values": [
+                0.7102,
+                0.7388,
+                0.6898
+              ]
+            },
+            "balanced_accuracy": {
+              "mean": 0.7113,
+              "sample_sd": 0.0245,
+              "min": 0.6886,
+              "max": 0.7373,
+              "values": [
+                0.708,
+                0.7373,
+                0.6886
+              ]
+            },
+            "macro_f1": {
+              "mean": 0.682,
+              "sample_sd": 0.0303,
+              "min": 0.6506,
+              "max": 0.7111,
+              "values": [
+                0.6844,
+                0.7111,
+                0.6506
+              ]
+            },
+            "qwk": {
+              "mean": 0.7773,
+              "sample_sd": 0.0114,
+              "min": 0.7649,
+              "max": 0.7873,
+              "values": [
+                0.7798,
+                0.7873,
+                0.7649
+              ]
+            },
+            "ordinal_mae": {
+              "mean": 0.3034,
+              "sample_sd": 0.0225,
+              "min": 0.2816,
+              "max": 0.3265,
+              "values": [
+                0.302,
+                0.2816,
+                0.3265
+              ]
+            },
+            "extreme_error_rate": {
+              "mean": 0.0163,
+              "sample_sd": 0.0041,
+              "min": 0.0122,
+              "max": 0.0204,
+              "values": [
+                0.0122,
+                0.0204,
+                0.0163
+              ]
+            },
+            "latency_ms_per_image": {
+              "mean": 13.48,
+              "sample_sd": 0.05
+            }
+          },
+          "per_seed_test": [
+            {
+              "evaluation_split": "test",
+              "backbone": "convnext_small",
+              "img_size": 384,
+              "loss_type": "coral",
+              "seed": 42,
+              "tta_enabled": false,
+              "checkpoint": "models/severity/step1_repro/coral_convnext_small_384_seed42/best_ordinal_model.pt",
+              "checkpoint_sha256": "14ff53dda5ad765b13f8cefc56666da818484a3022ba0c0175690c10b590a1b6",
+              "split_csv": "data/processed/severity_metadata_stratified.csv",
+              "split_csv_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+              "sample_count": 245,
+              "latency_ms_per_image": 13.47,
+              "overall_metrics": {
+                "accuracy": 0.7102,
+                "macro_f1": 0.6844,
+                "weighted_f1": 0.6854,
+                "balanced_accuracy": 0.708,
+                "qwk": 0.7798,
+                "ordinal_mae": 0.302,
+                "extreme_error_rate": 0.0122
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.7528,
+                  "recall": 0.8375,
+                  "f1_score": 0.7929,
+                  "support": 80
+                },
+                "moderate": {
+                  "precision": 0.6444,
+                  "recall": 0.358,
+                  "f1_score": 0.4603,
+                  "support": 81
+                },
+                "severe": {
+                  "precision": 0.7027,
+                  "recall": 0.9286,
+                  "f1_score": 0.8,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  67,
+                  10,
+                  3
+                ],
+                [
+                  22,
+                  29,
+                  30
+                ],
+                [
+                  0,
+                  6,
+                  78
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_convnext_small_384_s42_predictions_test.json"
+            },
+            {
+              "evaluation_split": "test",
+              "backbone": "convnext_small",
+              "img_size": 384,
+              "loss_type": "coral",
+              "seed": 123,
+              "tta_enabled": false,
+              "checkpoint": "models/severity/step1_repro/coral_convnext_small_384_seed123/best_ordinal_model.pt",
+              "checkpoint_sha256": "b735e2c08c72615a15967df7720269611f388d0aea87733b4ba009da31ee0a34",
+              "split_csv": "data/processed/severity_metadata_stratified.csv",
+              "split_csv_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+              "sample_count": 245,
+              "latency_ms_per_image": 13.44,
+              "overall_metrics": {
+                "accuracy": 0.7388,
+                "macro_f1": 0.7111,
+                "weighted_f1": 0.7125,
+                "balanced_accuracy": 0.7373,
+                "qwk": 0.7873,
+                "ordinal_mae": 0.2816,
+                "extreme_error_rate": 0.0204
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.6789,
+                  "recall": 0.925,
+                  "f1_score": 0.7831,
+                  "support": 80
+                },
+                "moderate": {
+                  "precision": 0.7895,
+                  "recall": 0.3704,
+                  "f1_score": 0.5042,
+                  "support": 81
+                },
+                "severe": {
+                  "precision": 0.7857,
+                  "recall": 0.9167,
+                  "f1_score": 0.8462,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  74,
+                  3,
+                  3
+                ],
+                [
+                  33,
+                  30,
+                  18
+                ],
+                [
+                  2,
+                  5,
+                  77
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_convnext_small_384_s123_predictions_test.json"
+            },
+            {
+              "evaluation_split": "test",
+              "backbone": "convnext_small",
+              "img_size": 384,
+              "loss_type": "coral",
+              "seed": 2026,
+              "tta_enabled": false,
+              "checkpoint": "models/severity/step1_repro/coral_convnext_small_384_seed2026/best_ordinal_model.pt",
+              "checkpoint_sha256": "ee4e1188c61b98492a9458f8c6e7d10b2107fc4c544480cd2c622f2fd083b6f0",
+              "split_csv": "data/processed/severity_metadata_stratified.csv",
+              "split_csv_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+              "sample_count": 245,
+              "latency_ms_per_image": 13.54,
+              "overall_metrics": {
+                "accuracy": 0.6898,
+                "macro_f1": 0.6506,
+                "weighted_f1": 0.6518,
+                "balanced_accuracy": 0.6886,
+                "qwk": 0.7649,
+                "ordinal_mae": 0.3265,
+                "extreme_error_rate": 0.0163
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.6727,
+                  "recall": 0.925,
+                  "f1_score": 0.7789,
+                  "support": 80
+                },
+                "moderate": {
+                  "precision": 0.6286,
+                  "recall": 0.2716,
+                  "f1_score": 0.3793,
+                  "support": 81
+                },
+                "severe": {
+                  "precision": 0.73,
+                  "recall": 0.869,
+                  "f1_score": 0.7935,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  74,
+                  3,
+                  3
+                ],
+                [
+                  35,
+                  22,
+                  24
+                ],
+                [
+                  1,
+                  10,
+                  73
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_convnext_small_384_s2026_predictions_test.json"
+            }
+          ]
+        },
+        "coral_convnext_small_384_tta": {
+          "label": "CORAL ConvNeXt-Small (384) + TTA",
+          "tta": true,
+          "test_aggregate": {
+            "num_seeds": 3,
+            "seeds": [
+              42,
+              123,
+              2026
+            ],
+            "accuracy": {
+              "mean": 0.7197,
+              "sample_sd": 0.0062,
+              "min": 0.7143,
+              "max": 0.7265,
+              "values": [
+                0.7184,
+                0.7265,
+                0.7143
+              ]
+            },
+            "balanced_accuracy": {
+              "mean": 0.718,
+              "sample_sd": 0.0062,
+              "min": 0.7131,
+              "max": 0.725,
+              "values": [
+                0.716,
+                0.725,
+                0.7131
+              ]
+            },
+            "macro_f1": {
+              "mean": 0.6888,
+              "sample_sd": 0.0053,
+              "min": 0.6835,
+              "max": 0.694,
+              "values": [
+                0.6888,
+                0.694,
+                0.6835
+              ]
+            },
+            "qwk": {
+              "mean": 0.7799,
+              "sample_sd": 0.0083,
+              "min": 0.7712,
+              "max": 0.7876,
+              "values": [
+                0.7876,
+                0.781,
+                0.7712
+              ]
+            },
+            "ordinal_mae": {
+              "mean": 0.298,
+              "sample_sd": 0.007,
+              "min": 0.2939,
+              "max": 0.3061,
+              "values": [
+                0.2939,
+                0.2939,
+                0.3061
+              ]
+            },
+            "extreme_error_rate": {
+              "mean": 0.0177,
+              "sample_sd": 0.0047,
+              "min": 0.0122,
+              "max": 0.0204,
+              "values": [
+                0.0122,
+                0.0204,
+                0.0204
+              ]
+            },
+            "latency_ms_per_image": {
+              "mean": 26.72,
+              "sample_sd": 0.17
+            }
+          },
+          "per_seed_test": [
+            {
+              "evaluation_split": "test",
+              "backbone": "convnext_small",
+              "img_size": 384,
+              "loss_type": "coral",
+              "seed": 42,
+              "tta_enabled": true,
+              "checkpoint": "models/severity/step1_repro/coral_convnext_small_384_seed42/best_ordinal_model.pt",
+              "checkpoint_sha256": "14ff53dda5ad765b13f8cefc56666da818484a3022ba0c0175690c10b590a1b6",
+              "split_csv": "data/processed/severity_metadata_stratified.csv",
+              "split_csv_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+              "sample_count": 245,
+              "latency_ms_per_image": 26.65,
+              "overall_metrics": {
+                "accuracy": 0.7184,
+                "macro_f1": 0.6888,
+                "weighted_f1": 0.6899,
+                "balanced_accuracy": 0.716,
+                "qwk": 0.7876,
+                "ordinal_mae": 0.2939,
+                "extreme_error_rate": 0.0122
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.7473,
+                  "recall": 0.85,
+                  "f1_score": 0.7953,
+                  "support": 80
+                },
+                "moderate": {
+                  "precision": 0.6829,
+                  "recall": 0.3457,
+                  "f1_score": 0.459,
+                  "support": 81
+                },
+                "severe": {
+                  "precision": 0.708,
+                  "recall": 0.9524,
+                  "f1_score": 0.8122,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  68,
+                  9,
+                  3
+                ],
+                [
+                  23,
+                  28,
+                  30
+                ],
+                [
+                  0,
+                  4,
+                  80
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_convnext_small_384_s42_tta_predictions_test.json"
+            },
+            {
+              "evaluation_split": "test",
+              "backbone": "convnext_small",
+              "img_size": 384,
+              "loss_type": "coral",
+              "seed": 123,
+              "tta_enabled": true,
+              "checkpoint": "models/severity/step1_repro/coral_convnext_small_384_seed123/best_ordinal_model.pt",
+              "checkpoint_sha256": "b735e2c08c72615a15967df7720269611f388d0aea87733b4ba009da31ee0a34",
+              "split_csv": "data/processed/severity_metadata_stratified.csv",
+              "split_csv_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+              "sample_count": 245,
+              "latency_ms_per_image": 26.59,
+              "overall_metrics": {
+                "accuracy": 0.7265,
+                "macro_f1": 0.694,
+                "weighted_f1": 0.6954,
+                "balanced_accuracy": 0.725,
+                "qwk": 0.781,
+                "ordinal_mae": 0.2939,
+                "extreme_error_rate": 0.0204
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.6667,
+                  "recall": 0.925,
+                  "f1_score": 0.7749,
+                  "support": 80
+                },
+                "moderate": {
+                  "precision": 0.7714,
+                  "recall": 0.3333,
+                  "f1_score": 0.4655,
+                  "support": 81
+                },
+                "severe": {
+                  "precision": 0.7778,
+                  "recall": 0.9167,
+                  "f1_score": 0.8415,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  74,
+                  3,
+                  3
+                ],
+                [
+                  35,
+                  27,
+                  19
+                ],
+                [
+                  2,
+                  5,
+                  77
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_convnext_small_384_s123_tta_predictions_test.json"
+            },
+            {
+              "evaluation_split": "test",
+              "backbone": "convnext_small",
+              "img_size": 384,
+              "loss_type": "coral",
+              "seed": 2026,
+              "tta_enabled": true,
+              "checkpoint": "models/severity/step1_repro/coral_convnext_small_384_seed2026/best_ordinal_model.pt",
+              "checkpoint_sha256": "ee4e1188c61b98492a9458f8c6e7d10b2107fc4c544480cd2c622f2fd083b6f0",
+              "split_csv": "data/processed/severity_metadata_stratified.csv",
+              "split_csv_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+              "sample_count": 245,
+              "latency_ms_per_image": 26.91,
+              "overall_metrics": {
+                "accuracy": 0.7143,
+                "macro_f1": 0.6835,
+                "weighted_f1": 0.6847,
+                "balanced_accuracy": 0.7131,
+                "qwk": 0.7712,
+                "ordinal_mae": 0.3061,
+                "extreme_error_rate": 0.0204
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.6727,
+                  "recall": 0.925,
+                  "f1_score": 0.7789,
+                  "support": 80
+                },
+                "moderate": {
+                  "precision": 0.7105,
+                  "recall": 0.3333,
+                  "f1_score": 0.4538,
+                  "support": 81
+                },
+                "severe": {
+                  "precision": 0.7629,
+                  "recall": 0.881,
+                  "f1_score": 0.8177,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  74,
+                  3,
+                  3
+                ],
+                [
+                  34,
+                  27,
+                  20
+                ],
+                [
+                  2,
+                  8,
+                  74
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_convnext_small_384_s2026_tta_predictions_test.json"
+            }
+          ]
+        }
+      },
+      "dedup_test_sensitivity": {
+        "coral_convnext_small_384_tta": {
+          "label": "CORAL ConvNeXt-Small (384) + TTA (Cross-Split Dedup Holdout)",
+          "test_aggregate": {
+            "num_seeds": 3,
+            "seeds": [
+              42,
+              123,
+              2026
+            ],
+            "accuracy": {
+              "mean": 0.7225,
+              "sample_sd": 0.0048,
+              "min": 0.7197,
+              "max": 0.728,
+              "values": [
+                0.7197,
+                0.728,
+                0.7197
+              ]
+            },
+            "balanced_accuracy": {
+              "mean": 0.7182,
+              "sample_sd": 0.0051,
+              "min": 0.7142,
+              "max": 0.724,
+              "values": [
+                0.7142,
+                0.724,
+                0.7164
+              ]
+            },
+            "macro_f1": {
+              "mean": 0.6908,
+              "sample_sd": 0.0029,
+              "min": 0.6889,
+              "max": 0.6941,
+              "values": [
+                0.6889,
+                0.6941,
+                0.6893
+              ]
+            },
+            "qwk": {
+              "mean": 0.7812,
+              "sample_sd": 0.0071,
+              "min": 0.7738,
+              "max": 0.788,
+              "values": [
+                0.788,
+                0.7817,
+                0.7738
+              ]
+            },
+            "ordinal_mae": {
+              "mean": 0.2957,
+              "sample_sd": 0.0048,
+              "min": 0.2929,
+              "max": 0.3013,
+              "values": [
+                0.2929,
+                0.2929,
+                0.3013
+              ]
+            },
+            "extreme_error_rate": {
+              "mean": 0.0181,
+              "sample_sd": 0.0048,
+              "min": 0.0126,
+              "max": 0.0209,
+              "values": [
+                0.0126,
+                0.0209,
+                0.0209
+              ]
+            },
+            "latency_ms_per_image": {
+              "mean": 26.64,
+              "sample_sd": 0.2
+            }
+          },
+          "per_seed_test": [
+            {
+              "evaluation_split": "test",
+              "backbone": "convnext_small",
+              "img_size": 384,
+              "loss_type": "coral",
+              "seed": 42,
+              "tta_enabled": true,
+              "checkpoint": "models/severity/step1_repro/coral_convnext_small_384_seed42/best_ordinal_model.pt",
+              "checkpoint_sha256": "14ff53dda5ad765b13f8cefc56666da818484a3022ba0c0175690c10b590a1b6",
+              "split_csv": "data/processed/severity_metadata_dedup_stratified.csv",
+              "split_csv_sha256": "a63b7fc05a8c6e9c469481d579ebcaa8bab70e117968307bcf8860429107cff8",
+              "sample_count": 239,
+              "latency_ms_per_image": 26.56,
+              "overall_metrics": {
+                "accuracy": 0.7197,
+                "macro_f1": 0.6889,
+                "weighted_f1": 0.6916,
+                "balanced_accuracy": 0.7142,
+                "qwk": 0.788,
+                "ordinal_mae": 0.2929,
+                "extreme_error_rate": 0.0126
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.7471,
+                  "recall": 0.8442,
+                  "f1_score": 0.7927,
+                  "support": 77
+                },
+                "moderate": {
+                  "precision": 0.675,
+                  "recall": 0.3462,
+                  "f1_score": 0.4576,
+                  "support": 78
+                },
+                "severe": {
+                  "precision": 0.7143,
+                  "recall": 0.9524,
+                  "f1_score": 0.8163,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  65,
+                  9,
+                  3
+                ],
+                [
+                  22,
+                  27,
+                  29
+                ],
+                [
+                  0,
+                  4,
+                  80
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_convnext_small_384_s42_tta_dedup_predictions_test.json"
+            },
+            {
+              "evaluation_split": "test",
+              "backbone": "convnext_small",
+              "img_size": 384,
+              "loss_type": "coral",
+              "seed": 123,
+              "tta_enabled": true,
+              "checkpoint": "models/severity/step1_repro/coral_convnext_small_384_seed123/best_ordinal_model.pt",
+              "checkpoint_sha256": "b735e2c08c72615a15967df7720269611f388d0aea87733b4ba009da31ee0a34",
+              "split_csv": "data/processed/severity_metadata_dedup_stratified.csv",
+              "split_csv_sha256": "a63b7fc05a8c6e9c469481d579ebcaa8bab70e117968307bcf8860429107cff8",
+              "sample_count": 239,
+              "latency_ms_per_image": 26.86,
+              "overall_metrics": {
+                "accuracy": 0.728,
+                "macro_f1": 0.6941,
+                "weighted_f1": 0.6976,
+                "balanced_accuracy": 0.724,
+                "qwk": 0.7817,
+                "ordinal_mae": 0.2929,
+                "extreme_error_rate": 0.0209
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.6636,
+                  "recall": 0.9221,
+                  "f1_score": 0.7717,
+                  "support": 77
+                },
+                "moderate": {
+                  "precision": 0.7647,
+                  "recall": 0.3333,
+                  "f1_score": 0.4643,
+                  "support": 78
+                },
+                "severe": {
+                  "precision": 0.7857,
+                  "recall": 0.9167,
+                  "f1_score": 0.8462,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  71,
+                  3,
+                  3
+                ],
+                [
+                  34,
+                  26,
+                  18
+                ],
+                [
+                  2,
+                  5,
+                  77
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_convnext_small_384_s123_tta_dedup_predictions_test.json"
+            },
+            {
+              "evaluation_split": "test",
+              "backbone": "convnext_small",
+              "img_size": 384,
+              "loss_type": "coral",
+              "seed": 2026,
+              "tta_enabled": true,
+              "checkpoint": "models/severity/step1_repro/coral_convnext_small_384_seed2026/best_ordinal_model.pt",
+              "checkpoint_sha256": "ee4e1188c61b98492a9458f8c6e7d10b2107fc4c544480cd2c622f2fd083b6f0",
+              "split_csv": "data/processed/severity_metadata_dedup_stratified.csv",
+              "split_csv_sha256": "a63b7fc05a8c6e9c469481d579ebcaa8bab70e117968307bcf8860429107cff8",
+              "sample_count": 239,
+              "latency_ms_per_image": 26.49,
+              "overall_metrics": {
+                "accuracy": 0.7197,
+                "macro_f1": 0.6893,
+                "weighted_f1": 0.6923,
+                "balanced_accuracy": 0.7164,
+                "qwk": 0.7738,
+                "ordinal_mae": 0.3013,
+                "extreme_error_rate": 0.0209
+              },
+              "per_class_metrics": {
+                "minor": {
+                  "precision": 0.6762,
+                  "recall": 0.9221,
+                  "f1_score": 0.7802,
+                  "support": 77
+                },
+                "moderate": {
+                  "precision": 0.7105,
+                  "recall": 0.3462,
+                  "f1_score": 0.4655,
+                  "support": 78
+                },
+                "severe": {
+                  "precision": 0.7708,
+                  "recall": 0.881,
+                  "f1_score": 0.8222,
+                  "support": 84
+                }
+              },
+              "confusion_matrix": [
+                [
+                  71,
+                  3,
+                  3
+                ],
+                [
+                  32,
+                  27,
+                  19
+                ],
+                [
+                  2,
+                  8,
+                  74
+                ]
+              ],
+              "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_convnext_small_384_s2026_tta_dedup_predictions_test.json"
+            }
+          ]
+        }
+      }
+    },
     "vehide": {
       "num_images_evaluated": 2324,
       "num_mapped_annotations": 5587,
@@ -326,6 +1914,7 @@
         }
       }
     },
-    "cddm": {}
+    "cddm": {},
+    "paired_invoice_eval": {}
   }
 }

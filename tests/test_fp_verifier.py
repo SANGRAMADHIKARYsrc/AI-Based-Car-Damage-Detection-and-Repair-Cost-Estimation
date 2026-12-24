@@ -143,3 +143,55 @@ def test_load_coco_boxes_by_filename_converts_xywh_to_xyxy(tmp_path: Path):
     gt_map, pred_map = load_coco_boxes_by_filename(gt_p, pred_p)
     assert gt_map["a.jpg"] == [{"bbox_xyxy": [10.0, 20.0, 50.0, 50.0], "label": 1}]
     assert pred_map["a.jpg"] == [{"bbox_xyxy": [12.0, 22.0, 50.0, 50.0], "label": 1, "score": 0.77}]
+
+
+def test_recall_tolerance_kill_switch_and_val_threshold_tuning():
+    from src.classification.train_fp_verifier import (
+        compare_detector_vs_verified_e2e,
+        tune_verifier_thresholds_on_val,
+    )
+
+    gt_by_image = {
+        "img1.jpg": [{"bbox_xyxy": [10.0, 10.0, 60.0, 60.0], "label": 1}],  # scratch
+        "img2.jpg": [{"bbox_xyxy": [10.0, 10.0, 60.0, 60.0], "label": 1}],  # scratch
+        "clean.jpg": [],
+    }
+    raw_preds = {
+        "img1.jpg": [
+            {"bbox_xyxy": [12.0, 12.0, 58.0, 58.0], "score": 0.80, "label": 1},
+            {"bbox_xyxy": [100.0, 100.0, 150.0, 150.0], "score": 0.50, "label": 0},  # FP
+        ],
+        "img2.jpg": [
+            {"bbox_xyxy": [12.0, 12.0, 58.0, 58.0], "score": 0.70, "label": 1},  # true scratch accidentally scored bg=0.65
+        ],
+        "clean.jpg": [
+            {"bbox_xyxy": [20.0, 20.0, 60.0, 60.0], "score": 0.45, "label": 0},  # clean FP
+        ],
+    }
+    verifier_probs = {
+        "img1.jpg": [
+            [0.05, 0.90, 0.01, 0.01, 0.01, 0.01, 0.01],  # keeps true scratch
+            [0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.94],  # drops FP
+        ],
+        "img2.jpg": [
+            [0.01, 0.30, 0.01, 0.01, 0.01, 0.01, 0.65],  # false-rejects true scratch at 0.50!
+        ],
+        "clean.jpg": [
+            [0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.94],  # drops clean FP even at thr=0.80!
+        ],
+    }
+
+    # At thr=0.50, scratch recall drops from 1.0 to 0.5 -> must block activation via max_recall_drop=0.01!
+    res_strict = compare_detector_vs_verified_e2e(
+        gt_by_image, raw_preds, verifier_probs, clean_image_names={"clean.jpg"},
+        bg_reject_thr=0.50, max_recall_drop=0.01,
+    )
+    assert res_strict["recall_guard_passed"] is False
+    assert res_strict["verifier_improves_e2e"] is False
+
+    # Val tuning selects bg_reject_thr=0.80 which preserves 100% scratch recall & kills FPs!
+    tuned = tune_verifier_thresholds_on_val(
+        gt_by_image, raw_preds, verifier_probs, clean_image_names={"clean.jpg"}, max_recall_drop=0.01
+    )
+    assert tuned["best_bg_reject_thr"] >= 0.70
+    assert tuned["best_result"]["verifier_improves_e2e"] is True

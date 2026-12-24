@@ -172,6 +172,8 @@ def train_cloud_detector(
     seed: int = 42,
     device: str | None = None,
     use_albumentations: bool = True,
+    copy_paste: float = 0.0,
+    cls_weight: float | None = None,
 ) -> Dict[str, Any]:
     """Train YOLO26-seg-P2, YOLO11-seg-P2, or RT-DETR-L on cloud GPU with resume & reproducibility."""
     from ultralytics import YOLO
@@ -245,6 +247,10 @@ def train_cloud_detector(
             os.environ.setdefault("NCCL_IB_DISABLE", "1")
     if use_albumentations:
         train_kwargs["augmentations"] = build_phase_b_augmentations(p=0.25)
+    if copy_paste > 0.0:
+        train_kwargs["copy_paste"] = float(copy_paste)
+    if cls_weight is not None:
+        train_kwargs["cls"] = float(cls_weight)
 
     results = model.train(**train_kwargs)
     mark_run_complete(run_dir)

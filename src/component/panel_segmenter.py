@@ -87,3 +87,56 @@ def assign_damage_to_panels(
             )
 
     return results
+
+
+def evaluate_panel_methods_and_agreement(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Evaluate dual-annotator agreement plus heuristic vs mask-overlap F1 and INR cost delta."""
+    from sklearn.metrics import cohen_kappa_score, f1_score, recall_score
+    from src.cost.residual_pricing import compute_base_catalog_inr
+
+    if not rows:
+        raise ValueError("rows must not be empty.")
+
+    gt_comp = [str(r["ground_truth_component"]).strip().lower() for r in rows]
+    b_comp = [str(r["annotator_b_component"]).strip().lower() for r in rows]
+    labels = sorted(set(gt_comp) | set(b_comp))
+
+    comp_agree = float(np.mean([a == b for a, b in zip(gt_comp, b_comp)]))
+    comp_kappa = float(cohen_kappa_score(gt_comp, b_comp)) if len(set(gt_comp) | set(b_comp)) > 1 else 1.0
+
+    side_pairs = [
+        (str(r["ground_truth_side"]).strip().lower(), str(r["annotator_b_side"]).strip().lower())
+        for r in rows
+        if r.get("ground_truth_side") and r.get("annotator_b_side")
+    ]
+    side_agree = float(np.mean([a == b for a, b in side_pairs])) if side_pairs else None
+
+    def _score_method(pred_key: str) -> Dict[str, Any]:
+        preds = [str(r[pred_key]).strip().lower() for r in rows]
+        all_lbls = sorted(set(gt_comp) | set(preds))
+        recalls = recall_score(gt_comp, preds, labels=labels, average=None, zero_division=0)
+        gt_costs = [
+            compute_base_catalog_inr({**r, "component": g})
+            for r, g in zip(rows, gt_comp)
+        ]
+        pred_costs = [
+            compute_base_catalog_inr({**r, "component": p})
+            for r, p in zip(rows, preds)
+        ]
+        cost_mae = float(np.mean(np.abs(np.asarray(gt_costs) - np.asarray(pred_costs))))
+        return {
+            "macro_f1": round(float(f1_score(gt_comp, preds, labels=all_lbls, average="macro", zero_division=0)), 4),
+            "per_panel_recall": {lbl: round(float(val), 4) for lbl, val in zip(labels, recalls)},
+            "downstream_catalog_mae_inr": round(cost_mae, 2),
+        }
+
+    return {
+        "num_cases": len(rows),
+        "inter_annotator": {
+            "component_agreement": round(comp_agree, 4),
+            "component_kappa": round(comp_kappa, 4),
+            "side_agreement": round(side_agree, 4) if side_agree is not None else None,
+        },
+        "heuristic": _score_method("heuristic_pred"),
+        "mask_overlap": _score_method("mask_pred"),
+    }

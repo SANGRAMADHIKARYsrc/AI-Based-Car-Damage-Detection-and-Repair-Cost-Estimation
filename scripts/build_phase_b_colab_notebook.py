@@ -316,6 +316,7 @@ from src.detection.evaluate_coco_ap import (
     bootstrap_coco_ap_ci,
     evaluate_clean_car_negatives,
     evaluate_coco_predictions,
+    evaluate_combined_damaged_and_clean,
 )
 from src.detection.sahi_wbf_infer import build_ultralytics_predict_fn, run_sahi_wbf_on_image
 
@@ -351,11 +352,33 @@ if clean_dir is not None and (CKPT_DIR / PRIMARY_NAME / 'weights/best.pt').exist
     from ultralytics import YOLO as _YOLO_CLEAN
     _clean_mdl = _YOLO_CLEAN(str(CKPT_DIR / PRIMARY_NAME / 'weights/best.pt'))
     fp_counts = {}
+    clean_preds_by_file = {}
     for _cp in sorted(Path(clean_dir).rglob('*')):
         if _cp.is_file() and _cp.suffix.lower() in ('.jpg', '.jpeg', '.png'):
-            _r = _clean_mdl.predict(str(_cp), imgsz=DET_IMGSZ, conf=0.25, verbose=False)[0]
-            fp_counts[_cp.name] = len(_r.boxes) if _r.boxes is not None else 0
+            _r = _clean_mdl.predict(str(_cp), imgsz=DET_IMGSZ, conf=0.001, verbose=False)[0]
+            _dets = []
+            if _r.boxes is not None and len(_r.boxes) > 0:
+                for _b, _sc, _cl in zip(_r.boxes.xyxy.cpu().numpy(), _r.boxes.conf.cpu().numpy(), _r.boxes.cls.cpu().numpy()):
+                    _dets.append({
+                        'category_id': int(_cl) + 1,
+                        'bbox': [float(_b[0]), float(_b[1]), float(max(_b[2] - _b[0], 0.0)), float(max(_b[3] - _b[1], 0.0))],
+                        'score': float(_sc),
+                    })
+            clean_preds_by_file[_cp.name] = _dets
+            fp_counts[_cp.name] = sum(1 for d in _dets if d['score'] >= 0.25)
     report_table['clean_car_negatives'] = evaluate_clean_car_negatives(clean_dir, fp_counts)
+    primary_pred_json = Path(f'{DRIVE_ROOT}/reports/{PRIMARY_NAME}_test_preds.json')
+    if primary_pred_json.exists() and TEST_GT.exists():
+        combined_eval = evaluate_combined_damaged_and_clean(
+            damaged_gt_json=TEST_GT,
+            damaged_pred_json=primary_pred_json,
+            clean_images_dir=clean_dir,
+            clean_preds_by_filename=clean_preds_by_file,
+            conf_threshold=0.25,
+            iou_type='bbox',
+        )
+        Path(f'{DRIVE_ROOT}/reports/clean_car_eval.json').write_text(json.dumps(combined_eval, indent=2), encoding='utf-8')
+        report_table['clean_combined_eval'] = combined_eval
     print('[Gate G1 Clean Cars]', report_table['clean_car_negatives'])
 
 # Tune SAHI+WBF strictly on VAL before running ONCE on TEST
@@ -423,6 +446,7 @@ from src.classification.train_fp_verifier import (
     fit_fp_verifier_model,
     load_coco_boxes_by_filename,
     predict_crop_probs_by_image,
+    tune_verifier_thresholds_on_val,
 )
 
 PRIMARY_BEST = CKPT_DIR / PRIMARY_NAME / 'weights/best.pt'
@@ -450,19 +474,25 @@ if PRIMARY_BEST.exists() and cardd_coco_dir is not None:
     )
 
     val_probs = predict_crop_probs_by_image(verifier_ckpt, cardd_coco_dir / 'val2017', val_preds)
-    ks_val = compare_detector_vs_verified_e2e(val_gt, val_preds, val_probs, bg_reject_thr=0.50)
-    print('[Gate G3 Val Kill-Switch]', ks_val)
+    tuned = tune_verifier_thresholds_on_val(
+        val_gt, val_preds, val_probs, max_recall_drop=0.01, guarded_classes=(0, 1)
+    )
+    ks_val = tuned['best_result']
+    best_thr = tuned['best_bg_reject_thr']
+    print('[Gate G3 Val Kill-Switch]', {'best_bg_reject_thr': best_thr, **ks_val})
 
-    out_ks = {'fit': fit_summary, 'val': ks_val}
+    out_ks = {'fit': fit_summary, 'best_bg_reject_thr': best_thr, 'val': ks_val}
     if ks_val['verifier_improves_e2e']:
         te_pred_json = Path(f'{DRIVE_ROOT}/reports/{PRIMARY_NAME}_test_preds.json')
         test_gt, test_preds = load_coco_boxes_by_filename(cardd_coco_dir / 'annotations/instances_test2017.json', te_pred_json, min_score=0.25)
         test_probs = predict_crop_probs_by_image(verifier_ckpt, cardd_coco_dir / 'test2017', test_preds)
-        ks_test = compare_detector_vs_verified_e2e(test_gt, test_preds, test_probs, bg_reject_thr=0.50)
+        ks_test = compare_detector_vs_verified_e2e(
+            test_gt, test_preds, test_probs, bg_reject_thr=best_thr, max_recall_drop=0.01, guarded_classes=(0, 1)
+        )
         out_ks['test'] = ks_test
         print('[Gate G3 Test Verified E2E]', ks_test)
     else:
-        print('[Gate G3 Decision] Kill-switch triggered: retaining detector-only (verifier did not beat detector on val).')
+        print('[Gate G3 Decision] Kill-switch triggered: retaining detector-only (recall guard or F1 not improved on val).')
 
     Path(f'{DRIVE_ROOT}/reports/fp_verifier_killswitch.json').write_text(json.dumps(out_ks, indent=2), encoding='utf-8')
 """
@@ -613,16 +643,16 @@ import pandas as pd
 from src.utils.prepare_cddm import prepare_cddm_splits
 from src.multiview.cddm_fusion import estimate_view_homography, fuse_multiview_predictions
 from src.component.identifier import assign_panels_by_mask_overlap
+from src.cost.evaluate_paired_invoices import evaluate_paired_invoice_benchmark
 from src.cost.residual_pricing import ResidualCatalogPricer
 from src.experiments.compile_benchmark_tables import compile_phase_b_benchmark_tables
 
 INVOICES_CSV = Path(f'{DRIVE_ROOT}/datasets/workshop_invoices.csv')
 if INVOICES_CSV.exists():
     inv_df = pd.read_csv(INVOICES_CSV)
-    pricer = ResidualCatalogPricer(alpha=0.10, random_state=42)
-    cv_report = pricer.evaluate_grouped_cv(inv_df, target_col='invoice_inr', group_col='vehicle_id', n_splits=5)
-    Path(f'{DRIVE_ROOT}/reports/pricing_grouped_cv.json').write_text(json.dumps(cv_report, indent=2))
-    print('[ResidualCatalogPricer Grouped CV]', cv_report)
+    p_report = evaluate_paired_invoice_benchmark(inv_df, n_splits=5, n_bootstrap=500, alpha=0.10, random_state=42)
+    Path(f'{DRIVE_ROOT}/reports/paired_invoice_eval.json').write_text(json.dumps(p_report, indent=2))
+    print('[Paired Invoices P0-P4 & CQR]', p_report['models'], p_report['paired_bootstrap_p4_minus_p3'])
 else:
     print('Ready: mount workshop_invoices.csv and approved CDDM zip under', DRIVE_ROOT)
 

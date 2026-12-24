@@ -1,0 +1,1 @@
+event_id,vehicle_id,workshop_code,event_date,make,model,variant,year,region,brand_tier,image_views,component,damage_type,severity_level,damage_area_ratio,num_blended_panels,pre_inspection_action_policy,catalog_version,quote_inr,invoice_inr,parts_inr,paint_inr,labor_inr,taxes_inr,discounts_inr,unrelated_service_inr,hidden_damage_flag

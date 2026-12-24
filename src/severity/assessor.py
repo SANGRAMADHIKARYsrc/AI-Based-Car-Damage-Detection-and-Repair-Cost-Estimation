@@ -16,7 +16,7 @@ import torch
 from .dataset import SEVERITY_CLASSES, get_severity_transforms
 from .dsi import compute_instance_dsi
 from .model import DamageSeverityClassifier
-from .ordinal import CoralSeverityClassifier
+from .ordinal import CoralSeverityClassifier, coral_probs_to_class
 
 
 def assess_image_quality(
@@ -80,6 +80,7 @@ class VehicleSeverityAssessor:
             ckpt = torch.load(model_weights, map_location=self.device, weights_only=False)
             backbone = ckpt.get("config", {}).get("model", {}).get("backbone", "resnet18")
             loss_type = ckpt.get("loss_type", "ce")
+            self.loss_type = loss_type
             if loss_type == "coral":
                 self.model = CoralSeverityClassifier(
                     backbone_name=backbone, num_classes=3, pretrained=False
@@ -90,6 +91,8 @@ class VehicleSeverityAssessor:
                 ).to(self.device)
             self.model.load_state_dict(ckpt["model_state_dict"])
             self.model.eval()
+        else:
+            self.loss_type = "ce"
 
     def assess_global_image(self, image_path: Union[str, Path]) -> Dict[str, Union[str, float, List[float]]]:
         """Classify global damage severity of a full vehicle image."""
@@ -102,7 +105,7 @@ class VehicleSeverityAssessor:
         with torch.no_grad():
             probs = self.model.predict_proba(tensor)[0].float().cpu().numpy()
 
-        best_idx = int(np.argmax(probs))
+        best_idx = int(coral_probs_to_class(probs[None, :])[0]) if self.loss_type == "coral" else int(np.argmax(probs))
         grade = SEVERITY_CLASSES[best_idx]
         confidence = float(probs[best_idx])
 

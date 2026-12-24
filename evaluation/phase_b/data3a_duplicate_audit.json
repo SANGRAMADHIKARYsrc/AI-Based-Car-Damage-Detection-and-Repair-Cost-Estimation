@@ -1,0 +1,157 @@
+{
+  "total_images": 1631,
+  "splits": {
+    "train": 1141,
+    "val": 245,
+    "test": 245
+  },
+  "exact_sha256_cross_split": [
+    {
+      "sha256": "4b9f1bc35ba42b49d134027956bbe5fdd1ddca9ed6ea9ece954b6a3a5edc1296",
+      "splits": [
+        "test",
+        "train"
+      ],
+      "paths": [
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\0211.jpeg",
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\0005.JPEG"
+      ]
+    },
+    {
+      "sha256": "2c0e48d5e62e16cfe4781922263913a174e474a77cc8e9e9662d698e435dddb0",
+      "splits": [
+        "train",
+        "val"
+      ],
+      "paths": [
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\03-severe\\0339.JPEG",
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\03-severe\\0154.JPEG"
+      ]
+    },
+    {
+      "sha256": "e0d9d47793e0785aecd7508b9f554ee854b98ef5077ec03fbf5be328c3941ac7",
+      "splits": [
+        "test",
+        "val"
+      ],
+      "paths": [
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\0190.JPEG",
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\0014.JPEG"
+      ]
+    }
+  ],
+  "near_phash_cross_split": [
+    {
+      "splits": [
+        "train",
+        "val"
+      ],
+      "paths": [
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\images (60).jpeg",
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\images (52).jpeg"
+      ],
+      "hamming_distance": 4
+    },
+    {
+      "splits": [
+        "train",
+        "val"
+      ],
+      "paths": [
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\images (66).jpeg",
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\03-severe\\images (34).jpeg"
+      ],
+      "hamming_distance": 2
+    },
+    {
+      "splits": [
+        "train",
+        "val"
+      ],
+      "paths": [
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\02-moderate\\0258.JPEG",
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\02-moderate\\images (51).jpeg"
+      ],
+      "hamming_distance": 2
+    },
+    {
+      "splits": [
+        "test",
+        "train"
+      ],
+      "paths": [
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\0211.jpeg",
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\0005.JPEG"
+      ],
+      "hamming_distance": 0
+    },
+    {
+      "splits": [
+        "test",
+        "train"
+      ],
+      "paths": [
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\02-moderate\\0067.JPEG",
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\02-moderate\\0058.JPEG"
+      ],
+      "hamming_distance": 0
+    },
+    {
+      "splits": [
+        "test",
+        "train"
+      ],
+      "paths": [
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\images (25).jpeg",
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\images (27).jpeg"
+      ],
+      "hamming_distance": 0
+    },
+    {
+      "splits": [
+        "test",
+        "train"
+      ],
+      "paths": [
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\validation\\02-moderate\\download (20).jpeg",
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\02-moderate\\images (96).jpeg"
+      ],
+      "hamming_distance": 2
+    },
+    {
+      "splits": [
+        "train",
+        "val"
+      ],
+      "paths": [
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\03-severe\\0339.JPEG",
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\03-severe\\0154.JPEG"
+      ],
+      "hamming_distance": 0
+    },
+    {
+      "splits": [
+        "test",
+        "val"
+      ],
+      "paths": [
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\0035.jpeg",
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\02-moderate\\0009.JPEG"
+      ],
+      "hamming_distance": 0
+    },
+    {
+      "splits": [
+        "test",
+        "val"
+      ],
+      "paths": [
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\0190.JPEG",
+        "C:\\Users\\ASUS\\OneDrive\\Desktop\\Antigravity\\Capstone Project\\car-damage-ai\\data\\Datasets\\data3a\\training\\01-minor\\0014.JPEG"
+      ],
+      "hamming_distance": 0
+    }
+  ],
+  "num_exact_dups": 3,
+  "num_near_dups": 10
+}

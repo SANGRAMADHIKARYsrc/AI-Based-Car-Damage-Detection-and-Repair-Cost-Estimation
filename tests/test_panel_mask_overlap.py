@@ -54,3 +54,18 @@ def test_identifier_wrapper_falls_back_when_no_panel_masks():
     assert len(out) == 1
     assert out[0]["method"] == "spatial_affinity_fusion"
     assert "primary_component" in out[0]
+
+
+def test_dual_annotator_agreement_and_downstream_cost_delta():
+    from src.component.panel_segmenter import evaluate_panel_methods_and_agreement
+
+    rows = [
+        {"ground_truth_component": "front_bumper", "annotator_b_component": "front_bumper", "heuristic_pred": "rear_bumper", "mask_pred": "front_bumper", "ground_truth_side": "center", "annotator_b_side": "center", "severity_level": 1, "damage_area_ratio": 0.1},
+        {"ground_truth_component": "door", "annotator_b_component": "door", "heuristic_pred": "door", "mask_pred": "door", "ground_truth_side": "left", "annotator_b_side": "left", "severity_level": 1, "damage_area_ratio": 0.15},
+        {"ground_truth_component": "hood", "annotator_b_component": "front_bumper", "heuristic_pred": "hood", "mask_pred": "hood", "ground_truth_side": "center", "annotator_b_side": "center", "severity_level": 2, "damage_area_ratio": 0.25},
+        {"ground_truth_component": "quarter_panel", "annotator_b_component": "quarter_panel", "heuristic_pred": "door", "mask_pred": "quarter_panel", "ground_truth_side": "right", "annotator_b_side": "right", "severity_level": 2, "damage_area_ratio": 0.2},
+    ]
+    res = evaluate_panel_methods_and_agreement(rows)
+    assert abs(res["inter_annotator"]["component_agreement"] - 0.75) < 1e-6
+    assert res["mask_overlap"]["macro_f1"] > res["heuristic"]["macro_f1"]
+    assert res["mask_overlap"]["downstream_catalog_mae_inr"] < res["heuristic"]["downstream_catalog_mae_inr"]

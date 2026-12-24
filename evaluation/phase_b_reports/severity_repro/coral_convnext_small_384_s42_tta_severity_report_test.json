@@ -1,0 +1,61 @@
+{
+  "evaluation_split": "test",
+  "backbone": "convnext_small",
+  "img_size": 384,
+  "loss_type": "coral",
+  "seed": 42,
+  "tta_enabled": true,
+  "checkpoint": "models/severity/step1_repro/coral_convnext_small_384_seed42/best_ordinal_model.pt",
+  "checkpoint_sha256": "14ff53dda5ad765b13f8cefc56666da818484a3022ba0c0175690c10b590a1b6",
+  "split_csv": "data/processed/severity_metadata_stratified.csv",
+  "split_csv_sha256": "ed20dda45bb8075f10e5f8740144f13eec5223bb694c9743924de6528a895dfd",
+  "sample_count": 245,
+  "latency_ms_per_image": 26.65,
+  "overall_metrics": {
+    "accuracy": 0.7184,
+    "macro_f1": 0.6888,
+    "weighted_f1": 0.6899,
+    "balanced_accuracy": 0.716,
+    "qwk": 0.7876,
+    "ordinal_mae": 0.2939,
+    "extreme_error_rate": 0.0122
+  },
+  "per_class_metrics": {
+    "minor": {
+      "precision": 0.7473,
+      "recall": 0.85,
+      "f1_score": 0.7953,
+      "support": 80
+    },
+    "moderate": {
+      "precision": 0.6829,
+      "recall": 0.3457,
+      "f1_score": 0.459,
+      "support": 81
+    },
+    "severe": {
+      "precision": 0.708,
+      "recall": 0.9524,
+      "f1_score": 0.8122,
+      "support": 84
+    }
+  },
+  "confusion_matrix": [
+    [
+      68,
+      9,
+      3
+    ],
+    [
+      23,
+      28,
+      30
+    ],
+    [
+      0,
+      4,
+      80
+    ]
+  ],
+  "predictions_path": "evaluation/phase_b_reports/severity_repro/coral_convnext_small_384_s42_tta_predictions_test.json"
+}

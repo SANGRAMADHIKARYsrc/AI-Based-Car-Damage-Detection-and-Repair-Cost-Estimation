@@ -127,3 +127,49 @@ def test_bootstrap_and_paired_coco_ap_ci(tmp_path: Path):
     assert diff_res["AP"]["delta_point"] > 0.0
     assert diff_res["AP50"]["delta_point"] > 0.0
     assert diff_res["AP"]["ci95_low"] >= 0.0
+
+
+def test_combined_damaged_and_clean_car_benchmark(tmp_path: Path):
+    from src.detection.evaluate_coco_ap import evaluate_combined_damaged_and_clean
+
+    gt = {
+        "images": [
+            {"id": 1, "file_name": "dmg_1.jpg", "width": 200, "height": 200},
+        ],
+        "categories": [
+            {"id": 1, "name": "dent"},
+            {"id": 2, "name": "scratch"},
+        ],
+        "annotations": [
+            {"id": 1, "image_id": 1, "category_id": 1, "bbox": [20.0, 20.0, 80.0, 80.0], "area": 6400.0, "iscrowd": 0},
+        ],
+    }
+    gt_path = tmp_path / "dmg_gt.json"
+    gt_path.write_text(json.dumps(gt), encoding="utf-8")
+
+    dmg_preds = [{"image_id": 1, "category_id": 1, "bbox": [20.0, 20.0, 80.0, 80.0], "score": 0.90}]
+    dmg_pred_path = tmp_path / "dmg_preds.json"
+    dmg_pred_path.write_text(json.dumps(dmg_preds), encoding="utf-8")
+
+    clean_dir = tmp_path / "clean"
+    clean_dir.mkdir()
+    Image.new("RGB", (200, 200), color=(90, 90, 90)).save(clean_dir / "clean_0.jpg")
+    Image.new("RGB", (200, 200), color=(90, 90, 90)).save(clean_dir / "clean_1.jpg")
+    clean_preds_by_file = {
+        "clean_0.jpg": [],
+        "clean_1.jpg": [{"category_id": 1, "bbox": [10.0, 10.0, 30.0, 30.0], "score": 0.95}],
+    }
+
+    res = evaluate_combined_damaged_and_clean(
+        damaged_gt_json=gt_path,
+        damaged_pred_json=dmg_pred_path,
+        clean_images_dir=clean_dir,
+        clean_preds_by_filename=clean_preds_by_file,
+        conf_threshold=0.25,
+    )
+    assert res["clean_only"]["numerator_clean_with_det"] == 1
+    assert res["clean_only"]["denominator_clean_total"] == 2
+    assert res["clean_only"]["clean_false_alarm_rate"] == 0.5
+    assert res["clean_only"]["false_detections_per_clean_image"] == 0.5
+    assert res["damaged_only"]["AP"] >= 0.99
+    assert res["combined"]["AP"] < res["damaged_only"]["AP"]
